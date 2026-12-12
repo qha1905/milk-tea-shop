@@ -46,12 +46,14 @@ public static partial class GameInterop
         engine.Update(deltaTime, input);
         var batch = engine.Render();
 
+        var activeTrack = LofiMusicCatalog.GetTrack(engine.Session.ActiveMusicTrackId);
         var payload = new FramePayload(
             batch.Commands,
             batch.SoundEvents,
             engine.Session.IsMuted,
-            engine.Session.ActiveMusicTrackId,
-            engine.Session.IsMusicPlaying);
+            activeTrack.Id,
+            engine.Session.IsMusicPlaying,
+            activeTrack.YouTubeVideoId);
         return JsonSerializer.Serialize(payload, FramePayloadJsonContext.Default.FramePayload);
     }
 
@@ -64,7 +66,8 @@ public sealed record FramePayload(
     IReadOnlyList<SoundEvent> SoundEvents,
     bool IsMuted,
     string? MusicTrackId,
-    bool IsMusicPlaying);
+    bool IsMusicPlaying,
+    string? MusicYouTubeVideoId);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

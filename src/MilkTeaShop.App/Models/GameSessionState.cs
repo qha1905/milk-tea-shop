@@ -19,6 +19,8 @@ public sealed class GameSessionState
     public int ShopExpansionLevel { get; set; }
     public int CustomersServed { get; set; }
     public int TotalCustomersServed { get; set; }
+    public int OnlineOrdersCompleted { get; set; }
+    public int TotalOnlineOrdersCompleted { get; set; }
     public int CustomersLost { get; set; }
     public int DayRevenue { get; set; }
     public bool IsMuted { get; set; }
@@ -46,6 +48,11 @@ public sealed class GameSessionState
     public CustomerState?[] CustomerSlots { get; } = new CustomerState?[GameConstants.MaxCustomerSlots];
     public double CustomerSpawnTimer { get; set; } = GameConstants.FirstCustomerSpawnDelaySeconds;
     public int NextOrderSequence { get; set; } = 1;
+
+    public OnlineOrderState?[] OnlineOrderSlots { get; } = new OnlineOrderState?[GameConstants.MaxOnlineOrderSlots];
+    public double OnlineOrderSpawnTimer { get; set; } = GameConstants.FirstOnlineOrderDelaySeconds;
+    public int NextOnlineOrderSequence { get; set; } = 1;
+
     public double ElapsedVisualTime { get; set; }
     public DrinkStationState DrinkStation { get; } = new();
     public SnackStationState SnackStation { get; } = new();
@@ -57,6 +64,9 @@ public sealed class GameSessionState
 
     public bool IsKitchenBusy =>
         DrinkStation.IsBrewing || SnackStation.ActiveCookingCount > 0;
+
+    public int ActiveOnlineOrderCount =>
+        OnlineOrderSlots.Count(o => o is not null);
 
     public bool HasCustomerAtCashier =>
         CustomerSlots.Any(c => c is { Phase: CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter });
@@ -90,6 +100,7 @@ public sealed class GameSessionState
         PatienceUpgradeLevel = 0;
         ShopExpansionLevel = 0;
         TotalCustomersServed = 0;
+        TotalOnlineOrdersCompleted = 0;
 
         UnlockedMenuItemIds.Clear();
         UnlockedMenuItemIds.UnionWith(MenuCatalog.GetDefaultUnlockedIds());
@@ -130,11 +141,15 @@ public sealed class GameSessionState
     {
         TimeRemaining = GameConstants.ServingDurationSeconds;
         CustomersServed = 0;
+        OnlineOrdersCompleted = 0;
         CustomersLost = 0;
         DayRevenue = 0;
         Array.Clear(CustomerSlots);
         CustomerSpawnTimer = GameConstants.FirstCustomerSpawnDelaySeconds;
         NextOrderSequence = 1;
+        Array.Clear(OnlineOrderSlots);
+        OnlineOrderSpawnTimer = GameConstants.FirstOnlineOrderDelaySeconds;
+        NextOnlineOrderSequence = 1;
         ElapsedVisualTime = 0;
         DrinkStation.Reset();
         SnackStation.Reset();

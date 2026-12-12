@@ -2,6 +2,7 @@ let activeLoopId = 0;
 
 const LOFI_TRACKS = {
     phep_mau_lofi: {
+        youtubeId: "jPjQJYKhhk4",
         bpm: 76,
         chords: [
             [174.61, 220.0, 261.63, 329.63], // Fmaj7
@@ -13,6 +14,7 @@ const LOFI_TRACKS = {
         melody: [523.25, 587.33, 659.25, 0, 587.33, 523.25, 493.88, 0, 440.0, 493.88, 523.25, 0, 392.0, 440.0, 523.25, 0]
     },
     tung_ngay_yeu_em_lofi: {
+        youtubeId: "f-VsoLm4i5c",
         bpm: 82,
         chords: [
             [130.81, 164.81, 196.0, 246.94], // Cmaj7
@@ -24,6 +26,7 @@ const LOFI_TRACKS = {
         melody: [659.25, 0, 587.33, 523.25, 587.33, 0, 493.88, 440.0, 523.25, 0, 440.0, 392.0, 440.0, 523.25, 587.33, 0]
     },
     bau_troi_moi_lofi: {
+        youtubeId: "Z1D26z9l8y8",
         bpm: 86,
         chords: [
             [196.0, 246.94, 293.66, 369.99], // Gmaj7
@@ -35,11 +38,12 @@ const LOFI_TRACKS = {
         melody: [587.33, 659.25, 0, 739.99, 659.25, 587.33, 493.88, 0, 523.25, 587.33, 659.25, 0, 587.33, 493.88, 440.0, 0]
     },
     chuyen_chung_ta_sau_nay_lofi: {
+        youtubeId: "n8mpshmZ1L4",
         bpm: 70,
         chords: [
             [146.83, 174.61, 220.0, 261.63, 329.63], // Dm9
             [196.0, 246.94, 293.66, 349.23],         // G7
-            [130.81, 164.81, 196.0, 246.94, 293.66], // Cmaj9
+            [130.81, 164.81, 196.0, 246.94, 329.63], // Cmaj9
             [110.0, 164.81, 196.0, 246.94]           // Am7
         ],
         bass: [73.42, 98.0, 65.41, 55.0],
@@ -47,17 +51,69 @@ const LOFI_TRACKS = {
     }
 };
 
+let ytApiPromise = null;
+
+function loadYouTubeIframeApi() {
+    if (typeof window === "undefined" || typeof document === "undefined") {
+        return Promise.reject(new Error("No browser DOM"));
+    }
+    if (window.YT && typeof window.YT.Player === "function") {
+        return Promise.resolve(window.YT);
+    }
+    if (ytApiPromise) {
+        return ytApiPromise;
+    }
+
+    ytApiPromise = new Promise((resolve, reject) => {
+        const timeoutId = window.setTimeout(() => reject(new Error("YouTube API timeout")), 7000);
+        const prevReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+            window.clearTimeout(timeoutId);
+            if (typeof prevReady === "function") {
+                try { prevReady(); } catch { /* ignore */ }
+            }
+            resolve(window.YT);
+        };
+
+        if (!document.getElementById("youtube-iframe-api-script")) {
+            const script = document.createElement("script");
+            script.id = "youtube-iframe-api-script";
+            script.src = "https://www.youtube.com/iframe_api";
+            script.async = true;
+            script.onerror = () => {
+                window.clearTimeout(timeoutId);
+                reject(new Error("YouTube API script load failed"));
+            };
+            document.head.appendChild(script);
+        }
+    });
+
+    return ytApiPromise;
+}
+
 function createAudioPlayer() {
     let audioCtx = null;
     let isMuted = false;
     let musicEnabled = true;
+    let userUnlocked = false;
     let activeTrackId = "phep_mau_lofi";
+    let activeYoutubeId = LOFI_TRACKS.phep_mau_lofi.youtubeId;
     let bgmMasterGain = null;
     let bgmFilter = null;
     let noiseBuffer = null;
     let schedulerTimer = null;
     let nextStepTime = 0;
     let stepIndex = 0;
+
+    // Bộ phát nhạc có lời chính thức qua YouTube IFrame API (tự dự phòng Lofi khi mất mạng)
+    let ytPlayer = null;
+    let ytReady = false;
+    let ytInitStarted = false;
+    let ytApiUnavailable = false;
+    let ytLoadedVideoId = null;
+    let ytState = -1; // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering
+    let ytLoadTimeout = null;
+    const ytFailedIds = new Set();
 
     function ensureContext() {
         if (!audioCtx && typeof window !== "undefined") {
@@ -75,7 +131,7 @@ function createAudioPlayer() {
                 bgmFilter.connect(bgmMasterGain);
                 bgmMasterGain.connect(audioCtx.destination);
 
-                // Buffer nhiễu nhẹ cho trống snare/hi-hat lofi
+                // Buffer nhiễu nhẹ cho trống snare/hi-hat lofi dự phòng
                 const sampleRate = audioCtx.sampleRate;
                 const length = Math.floor(sampleRate * 0.25);
                 noiseBuffer = audioCtx.createBuffer(1, length, sampleRate);
@@ -91,17 +147,147 @@ function createAudioPlayer() {
         return audioCtx;
     }
 
+    function canUseVocalYoutube() {
+        return !ytApiUnavailable && Boolean(activeYoutubeId) && !ytFailedIds.has(activeYoutubeId);
+    }
+
+    function ensureYouTubePlayer() {
+        if (ytInitStarted || ytApiUnavailable || typeof document === "undefined") {
+            return;
+        }
+        ytInitStarted = true;
+
+        loadYouTubeIframeApi()
+            .then((YT) => {
+                let host = document.getElementById("milkTeaYtVocalHost");
+                if (!host) {
+                    host = document.createElement("div");
+                    host.id = "milkTeaYtVocalHost";
+                    host.setAttribute("aria-hidden", "true");
+                    host.style.cssText =
+                        "position:fixed;right:0;bottom:0;width:200px;height:200px;opacity:0.001;pointer-events:none;z-index:-1;overflow:hidden;";
+                    document.body.appendChild(host);
+                }
+
+                ytPlayer = new YT.Player(host, {
+                    width: 200,
+                    height: 200,
+                    videoId: activeYoutubeId,
+                    playerVars: {
+                        autoplay: 0,
+                        controls: 0,
+                        disablekb: 1,
+                        fs: 0,
+                        modestbranding: 1,
+                        playsinline: 1,
+                        rel: 0,
+                        origin: window.location.origin
+                    },
+                    events: {
+                        onReady: () => {
+                            ytReady = true;
+                            ytLoadedVideoId = activeYoutubeId;
+                            try { ytPlayer.setVolume(48); } catch { /* ignore */ }
+                            syncYoutubePlayback(false);
+                            updateBgmGain();
+                        },
+                        onStateChange: (ev) => {
+                            ytState = ev.data;
+                            if (ytState === 1) {
+                                if (ytLoadTimeout) {
+                                    window.clearTimeout(ytLoadTimeout);
+                                    ytLoadTimeout = null;
+                                }
+                            } else if (ytState === 0 && musicEnabled && !isMuted && userUnlocked) {
+                                // Tự động phát lặp lại bài hát có lời khi hết bài
+                                try {
+                                    ytPlayer.seekTo(0, true);
+                                    ytPlayer.playVideo();
+                                } catch { /* ignore */ }
+                            }
+                            updateBgmGain();
+                        },
+                        onError: () => {
+                            if (activeYoutubeId) {
+                                ytFailedIds.add(activeYoutubeId);
+                            }
+                            ytState = -1;
+                            if (ytLoadTimeout) {
+                                window.clearTimeout(ytLoadTimeout);
+                                ytLoadTimeout = null;
+                            }
+                            updateBgmGain();
+                        }
+                    }
+                });
+            })
+            .catch(() => {
+                ytApiUnavailable = true;
+                updateBgmGain();
+            });
+    }
+
+    function syncYoutubePlayback(fromUserGesture) {
+        if (!ytReady || !ytPlayer) {
+            return;
+        }
+
+        const shouldPlay = !isMuted && musicEnabled && userUnlocked && canUseVocalYoutube();
+        if (!shouldPlay) {
+            if (ytState === 1 || ytState === 3) {
+                try { ytPlayer.pauseVideo(); } catch { /* ignore */ }
+            }
+            return;
+        }
+
+        try {
+            ytPlayer.unMute();
+            ytPlayer.setVolume(48);
+
+            if (ytLoadedVideoId !== activeYoutubeId) {
+                ytLoadedVideoId = activeYoutubeId;
+                ytState = 3;
+                ytPlayer.loadVideoById({ videoId: activeYoutubeId, startSeconds: 0 });
+                armVocalLoadFallback(activeYoutubeId);
+            } else if (ytState !== 1 && ytState !== 3) {
+                ytPlayer.playVideo();
+                if (fromUserGesture) {
+                    armVocalLoadFallback(activeYoutubeId);
+                }
+            }
+        } catch {
+            ytFailedIds.add(activeYoutubeId);
+        }
+    }
+
+    function armVocalLoadFallback(expectedVideoId) {
+        if (ytLoadTimeout) {
+            window.clearTimeout(ytLoadTimeout);
+        }
+        // Nếu sau 6 giây YouTube chưa thể phát (mất mạng / bị chặn nhúng) -> tự chuyển sang Lofi dự phòng
+        ytLoadTimeout = window.setTimeout(() => {
+            if (activeYoutubeId === expectedVideoId && ytState !== 1 && musicEnabled && !isMuted) {
+                ytFailedIds.add(expectedVideoId);
+                updateBgmGain();
+            }
+        }, 6000);
+    }
+
     function updateBgmGain() {
+        const wantsMusic = !isMuted && musicEnabled && userUnlocked && Boolean(activeTrackId);
+        // Nếu nhạc có lời YouTube sẵn sàng / đang đệm phát -> tắt synth dự phòng để tránh 2 nhạc chồng nhau
+        const vocalHandlesAudio = canUseVocalYoutube() && (!ytInitStarted || ytReady || ytState === 1 || ytState === 3);
+        const shouldPlayFallbackSynth = wantsMusic && !vocalHandlesAudio;
+
         if (!audioCtx || !bgmMasterGain) return;
-        const shouldPlay = !isMuted && musicEnabled && Boolean(activeTrackId);
-        const target = shouldPlay ? 0.28 : 0.0001;
+        const target = shouldPlayFallbackSynth ? 0.28 : 0.0001;
         bgmMasterGain.gain.cancelScheduledValues(audioCtx.currentTime);
         bgmMasterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
 
-        if (shouldPlay && !schedulerTimer) {
+        if (shouldPlayFallbackSynth && !schedulerTimer) {
             nextStepTime = audioCtx.currentTime + 0.06;
             schedulerTimer = window.setInterval(scheduleLofiSteps, 90);
-        } else if (!shouldPlay && schedulerTimer) {
+        } else if (!shouldPlayFallbackSynth && schedulerTimer) {
             window.clearInterval(schedulerTimer);
             schedulerTimer = null;
         }
@@ -205,7 +391,7 @@ function createAudioPlayer() {
         }
 
         const track = LOFI_TRACKS[activeTrackId] || LOFI_TRACKS.phep_mau_lofi;
-        const eighthDur = 60.0 / track.bpm / 2.0; // mỗi bước = móc đơn (8 bước = 1 ô nhịp)
+        const eighthDur = 60.0 / track.bpm / 2.0;
 
         while (nextStepTime < audioCtx.currentTime + 0.28) {
             const barIndex = Math.floor(stepIndex / 8) % track.chords.length;
@@ -213,7 +399,6 @@ function createAudioPlayer() {
             const swingOffset = beatStep % 2 === 1 ? eighthDur * 0.12 : 0;
             const t = nextStepTime + swingOffset;
 
-            // Hợp âm Rhodes đầu mỗi ô nhịp và đệm nhẹ phách 3.5
             if (beatStep === 0) {
                 playRhodesChord(audioCtx, track.chords[barIndex], t, eighthDur * 7.4);
                 playLofiBass(audioCtx, track.bass[barIndex], t, eighthDur * 3.6);
@@ -221,7 +406,6 @@ function createAudioPlayer() {
                 playLofiBass(audioCtx, track.bass[barIndex] * 1.25, t, eighthDur * 2.2);
             }
 
-            // Giai điệu chill nhẹ theo chu kỳ 16 bước
             if (stepIndex % 2 === 0) {
                 const melNote = track.melody[Math.floor(stepIndex / 2) % track.melody.length];
                 if (melNote) {
@@ -229,7 +413,6 @@ function createAudioPlayer() {
                 }
             }
 
-            // Trống boom-bap lofi mềm mại
             if (beatStep === 0 || beatStep === 5) {
                 playLofiKick(audioCtx, t);
             }
@@ -274,34 +457,58 @@ function createAudioPlayer() {
         osc.stop(startAt + duration + 0.02);
     }
 
+    // Khởi tạo sẵn trình phát nhạc có lời YouTube ngay khi trang game sẵn sàng
+    ensureYouTubePlayer();
+
     return {
         unlock() {
+            userUnlocked = true;
             ensureContext();
+            ensureYouTubePlayer();
+            syncYoutubePlayback(true);
             updateBgmGain();
         },
         setMuted(muted) {
             const next = Boolean(muted);
             if (next !== isMuted) {
                 isMuted = next;
+                syncYoutubePlayback(false);
                 updateBgmGain();
             }
         },
-        syncMusic(trackId, enabled) {
+        syncMusic(trackId, enabled, youtubeVideoId) {
             const nextEnabled = Boolean(enabled);
             const nextTrack = trackId || "phep_mau_lofi";
-            if (nextTrack !== activeTrackId) {
+            const fallbackYtId = (LOFI_TRACKS[nextTrack] || LOFI_TRACKS.phep_mau_lofi).youtubeId;
+            const nextYtId = youtubeVideoId || fallbackYtId;
+
+            let changed = false;
+            if (nextTrack !== activeTrackId || nextYtId !== activeYoutubeId) {
                 activeTrackId = nextTrack;
+                activeYoutubeId = nextYtId;
                 stepIndex = 0;
+                changed = true;
             }
             if (nextEnabled !== musicEnabled) {
                 musicEnabled = nextEnabled;
+                changed = true;
             }
-            updateBgmGain();
+            if (changed) {
+                syncYoutubePlayback(false);
+                updateBgmGain();
+            }
         },
         dispose() {
             if (schedulerTimer) {
                 window.clearInterval(schedulerTimer);
                 schedulerTimer = null;
+            }
+            if (ytLoadTimeout) {
+                window.clearTimeout(ytLoadTimeout);
+                ytLoadTimeout = null;
+            }
+            if (ytPlayer && typeof ytPlayer.pauseVideo === "function") {
+                try { ytPlayer.pauseVideo(); } catch { /* ignore */ }
             }
         },
         play(soundEvent) {
@@ -660,7 +867,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         executeCommands(ctx, payload.commands || [], logicalWidth, logicalHeight);
 
         audio.setMuted(Boolean(payload.isMuted));
-        audio.syncMusic(payload.musicTrackId, payload.isMusicPlaying);
+        audio.syncMusic(payload.musicTrackId, payload.isMusicPlaying, payload.musicYouTubeVideoId);
         if (!payload.isMuted && payload.soundEvents) {
             for (let i = 0; i < payload.soundEvents.length; i++) {
                 audio.play(payload.soundEvents[i]);

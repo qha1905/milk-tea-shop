@@ -13,6 +13,7 @@ public sealed record SaveData
     public int PatienceUpgradeLevel { get; init; }
     public int ShopExpansionLevel { get; init; }
     public int TotalCustomersServed { get; init; }
+    public int TotalOnlineOrdersCompleted { get; init; }
     public List<string> UnlockedMenuItemIds { get; init; } = [];
     public bool IsMuted { get; init; }
     public string? ActiveMusicTrackId { get; init; }

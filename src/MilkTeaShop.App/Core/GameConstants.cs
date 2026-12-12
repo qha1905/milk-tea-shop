@@ -33,6 +33,12 @@ public static class GameConstants
     public const double TipThresholdRatio = 0.60;
     public const double TipRate = 0.25;
 
+    public const int MaxOnlineOrderSlots = 2;
+    public const double FirstOnlineOrderDelaySeconds = 11.5;
+    public const double OnlineOrderAcceptTimeoutSeconds = 20.0;
+    public const double OnlineShipperArriveDurationSeconds = 0.75;
+    public const double OnlineFastDeliveryBonusRate = 0.15;
+
     public const string SaveStorageKey = "milk-tea-shop-save-v1";
     public const string TutorialSeenStorageKey = "milk-tea-shop-tutorial-seen-v1";
 }

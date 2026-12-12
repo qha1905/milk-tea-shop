@@ -5,7 +5,7 @@ namespace MilkTeaShop.App.Rendering;
 
 public sealed partial class CanvasRenderer
 {
-    private const double CashierOrderSpotX = 222.0;
+    private const double CashierOrderSpotX = 202.0;
     private const double CashierOrderSpotY = 250.0;
 
     private enum SnackIconShape
@@ -44,24 +44,24 @@ public sealed partial class CanvasRenderer
 
     private static double GetTableCenterX(int slotIndex, int tableCount) => tableCount switch
     {
-        5 => 352.0 + slotIndex * 140.0,
-        6 => 342.0 + slotIndex * 116.0,
-        _ => 372.0 + slotIndex * 174.0
+        5 => 306.0 + slotIndex * 112.0,
+        6 => 298.0 + slotIndex * 94.0,
+        _ => 322.0 + slotIndex * 138.0
     };
 
     private static Hitbox GetCustomerSlotHitbox(int slotIndex, int tableCount, CustomerState? customer = null)
     {
         if (customer is { Phase: CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter })
         {
-            return new Hitbox(HitboxIds.CustomerSlot(slotIndex), 170, 74, 104, 262);
+            return new Hitbox(HitboxIds.CustomerSlot(slotIndex), 158, 74, 88, 262);
         }
 
         var centerX = GetTableCenterX(slotIndex, tableCount);
         var halfW = tableCount switch
         {
-            5 => 64.0,
-            6 => 54.0,
-            _ => 80.0
+            5 => 52.0,
+            6 => 44.0,
+            _ => 64.0
         };
         return new Hitbox(HitboxIds.CustomerSlot(slotIndex), centerX - halfW, 82, halfW * 2, 262);
     }
@@ -107,7 +107,8 @@ public sealed partial class CanvasRenderer
                 RenderOrderBubble(ctx, cx, bubbleY, customer, tableCount);
                 if (customer.Phase == CustomerPhase.SeatedWaiting)
                 {
-                    RenderPatienceBar(ctx, cx - 44, bubbleY + 42.0, 88.0, 11.0, customer);
+                    var barW = tableCount >= 6 ? 76.0 : 84.0;
+                    RenderPatienceBar(ctx, cx - barW / 2.0, bubbleY + 42.0, barW, 11.0, customer);
                 }
             }
         }
@@ -120,9 +121,9 @@ public sealed partial class CanvasRenderer
 
         var tableWidth = tableCount switch
         {
-            5 => 102.0,
-            6 => 94.0,
-            _ => 112.0
+            5 => 90.0,
+            6 => 82.0,
+            _ => 98.0
         };
 
         for (var i = 0; i < tableCount; i++)
@@ -295,10 +296,10 @@ public sealed partial class CanvasRenderer
         var atCashier = customer.Phase is CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter;
         var isCompactSixTable = !atCashier && tableCount >= 6;
         var width = count == 2
-            ? (atCashier ? 136.0 : tableCount >= 6 ? 112.0 : tableCount == 5 ? 134.0 : 154.0)
-            : (isCompactSixTable ? 96.0 : 104.0);
+            ? (atCashier ? 128.0 : tableCount >= 6 ? 92.0 : tableCount == 5 ? 108.0 : 134.0)
+            : (isCompactSixTable ? 88.0 : 98.0);
         var height = 76.0;
-        var bubbleCx = atCashier && count == 2 ? Math.Min(cx, 218.0) : cx;
+        var bubbleCx = atCashier && count == 2 ? Math.Min(cx, 198.0) : cx;
         var bx = bubbleCx - width / 2.0;
         var by = cy - height / 2.0;
 
@@ -307,12 +308,12 @@ public sealed partial class CanvasRenderer
         var bubbleStroke = waitingConfirm ? "#E07A5F" : "#C8A98E";
         ctx.Draw(RenderCommand.DrawRoundRect(bx, by, width, height, 14, bubbleFill, bubbleStroke, waitingConfirm ? 2.6 : 2.0));
 
-        var iconScale = count == 2 && isCompactSixTable ? 0.48 : 0.54;
+        var iconScale = count == 2 && isCompactSixTable ? 0.44 : count == 2 && tableCount == 5 ? 0.48 : 0.54;
         var nameFont = count == 2 && isCompactSixTable
-            ? "700 9px"
+            ? "700 8.2px"
             : count == 2 && (tableCount == 5 || atCashier)
-                ? "700 9.5px"
-                : "700 10.5px";
+                ? "700 9px"
+                : "700 10px";
 
         for (var i = 0; i < count; i++)
         {

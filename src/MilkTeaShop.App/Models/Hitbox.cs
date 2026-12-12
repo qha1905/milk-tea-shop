@@ -43,6 +43,8 @@ public static class HitboxIds
     public const string TutorialScenarioPrefix = "tutorial_scenario_";
     public const string CashBillPrefix = "cash_bill_";
     public const string MusicTrackPrefix = "music_track_";
+    public const string AcceptOnlineOrderPrefix = "online_accept_";
+    public const string OnlineOrderSlotPrefix = "online_slot_";
 
     public static string CustomerSlot(int slotIndex) => $"{CustomerSlotPrefix}{slotIndex}";
     public static string Ingredient(string ingredientId) => $"{IngredientPrefix}{ingredientId}";
@@ -54,6 +56,8 @@ public static class HitboxIds
     public static string TutorialScenario(int index) => $"{TutorialScenarioPrefix}{index}";
     public static string CashBill(int denomination) => $"{CashBillPrefix}{denomination}";
     public static string MusicTrack(string trackId) => $"{MusicTrackPrefix}{trackId}";
+    public static string AcceptOnlineOrder(int slotIndex) => $"{AcceptOnlineOrderPrefix}{slotIndex}";
+    public static string OnlineOrderSlot(int slotIndex) => $"{OnlineOrderSlotPrefix}{slotIndex}";
 
     /// <summary>
     /// Phân tích chỉ số nguyên ở cuối mã hitbox theo tiền tố cho trước.

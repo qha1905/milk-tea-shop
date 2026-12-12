@@ -396,10 +396,10 @@ public class NewShopExperienceTests
         Assert.Equal(CustomerPhase.SeatedWaiting, customer.Phase);
         Assert.True(customer.Patience < customer.MaxPatience);
 
-        // Khi ngồi tại Bàn 3: tên món vẫn hiển thị rõ trên đầu khách tại bàn
+        // Khi ngồi tại Bàn 3 (center X = 598): tên món vẫn hiển thị rõ trên đầu khách tại bàn
         var seatedBatch = engine.Render();
-        Assert.Contains(seatedBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa" && c.X > 600);
-        Assert.Contains(seatedBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cá viên" && c.X > 600);
+        Assert.Contains(seatedBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa" && c.X > 500);
+        Assert.Contains(seatedBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cá viên" && c.X > 500);
 
         // Khi bếp đang nấu ăn vặt: nhân viên bếp chuyển trạng thái "Đang chế biến..."
         ClickHitbox(engine, HitboxIds.SnackButton(MenuCatalog.SnackFriedFishBallsId));
@@ -503,10 +503,12 @@ public class NewShopExperienceTests
         Assert.Equal(GameState.MusicPlayer, engine.State);
 
         var musicBatch = engine.Render();
-        Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Nhạc Nền Quán • Lofi Viral TikTok");
+        Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Nhạc Nền Quán • Nhạc Có Lời TikTok");
         Assert.Equal(4, LofiMusicCatalog.AllTracks.Count);
         foreach (var track in LofiMusicCatalog.AllTracks)
         {
+            Assert.Equal(11, track.YouTubeVideoId.Length);
+            Assert.Contains("Có lời", track.Title);
             Assert.Contains(musicBatch.Hitboxes, h => h.Id == HitboxIds.MusicTrack(track.Id));
             Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == track.Title);
         }
@@ -751,5 +753,123 @@ public class NewShopExperienceTests
         var atTableBatch = engine.Render();
         Assert.Contains(atTableBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "CF Sữa" && c.X > 400);
         Assert.Contains(atTableBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Xoài lắc" && c.X > 400);
+    }
+
+    [Fact]
+    public void OnlineDeliveryShippers_AcceptOrderShipperArrives_AndDeliversForInstantAppWalletPayout()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+
+        // Khách tại quầy dùng 1 double (0.5) + 4 ints (0,0,0,0).
+        // Sau 11.5s, Đơn Online Slot 0 nổ: brand=1 (GrabFood), double=0.1 (2 món): Cà phê sữa đá (5) Size S (0) + Xúc xích chiên (6)
+        var engine = new GameEngine(new SequenceRandomSource([0.5, 0.1, 0.5], [0, 0, 0, 0, 1, 5, 0, 6]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        var idleBatch = engine.Render();
+        Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "SHIPPER ONLINE");
+
+        // Đợi tới mốc 11.5s -> Đơn GrabFood mới nổ ở trạng thái PendingAccept
+        AdvanceSeconds(engine, 11.6);
+        var onlineOrder = Assert.Single(engine.Session.OnlineOrderSlots, o => o != null)!;
+        Assert.Equal(DeliveryBrand.GrabFood, onlineOrder.Brand);
+        Assert.Equal(OnlineOrderPhase.PendingAccept, onlineOrder.Phase);
+        Assert.Equal(2, onlineOrder.Order.Items.Count);
+        Assert.Equal(MenuCatalog.DrinkMilkCoffeeId, onlineOrder.Order.Items[0].MenuItemId);
+        Assert.Equal(MenuCatalog.SnackFriedSausageId, onlineOrder.Order.Items[1].MenuItemId);
+
+        var pendingBatch = engine.Render();
+        Assert.Contains(pendingBatch.Hitboxes, h => h.Id == HitboxIds.AcceptOnlineOrder(0));
+        Assert.Contains(pendingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "GrabFood");
+        Assert.Contains(pendingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "✓ Nhận đơn Online");
+
+        // Nhân viên bấm ✓ Nhận đơn Online -> Shipper GrabFood chạy tới quầy lấy hàng
+        ClickHitbox(engine, HitboxIds.AcceptOnlineOrder(0));
+        Assert.Equal(OnlineOrderPhase.ShipperArriving, onlineOrder.Phase);
+
+        AdvanceSeconds(engine, 0.8);
+        Assert.Equal(OnlineOrderPhase.ShipperWaiting, onlineOrder.Phase);
+        var waitingBatch = engine.Render();
+        Assert.Contains(waitingBatch.Hitboxes, h => h.Id == HitboxIds.OnlineOrderSlot(0));
+        Assert.Contains(waitingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "GF");
+
+        // Pha Cà phê sữa đá Size S (22k) + Chiên Xúc xích chiên (16k) rồi giao trực tiếp cho Shipper GrabFood
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngCoffeeId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngCondensedMilkId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngIceCubeId));
+        ClickHitbox(engine, HitboxIds.BrewDrinkButton);
+        ClickHitbox(engine, HitboxIds.SnackButton(MenuCatalog.SnackFriedSausageId));
+        AdvanceSeconds(engine, 2.9);
+
+        // Giao món 1 (Cà phê sữa đá) cho Shipper -> đánh dấu ✓ trên món 1
+        ClickHitbox(engine, HitboxIds.DrinkCounterSlot(0));
+        ClickHitbox(engine, HitboxIds.OnlineOrderSlot(0));
+        Assert.True(onlineOrder.Order.Items[0].IsCompleted);
+        Assert.False(onlineOrder.Order.Items[1].IsCompleted);
+        Assert.Equal(0, engine.Session.Money);
+
+        // Giao món 2 (Xúc xích chiên) cho Shipper -> thanh toán tức thì qua ví App (KHÔNG mở tủ tiền mặt!)
+        // Tổng 22k + 16k = 38k + 15% thưởng giao nhanh (5.7k -> 6k) = 44.000đ
+        ClickHitbox(engine, HitboxIds.WarmingTraySlot(0));
+        ClickHitbox(engine, HitboxIds.OnlineOrderSlot(0));
+
+        Assert.Equal(GameState.Playing, engine.State);
+        Assert.False(engine.Session.CashRegister.IsOpen);
+        Assert.Null(engine.Session.OnlineOrderSlots[0]);
+        Assert.Equal(44_000, engine.Session.Money);
+        Assert.Equal(44_000, engine.Session.DayRevenue);
+        Assert.Equal(1, engine.Session.OnlineOrdersCompleted);
+        Assert.Equal(1, engine.Session.CustomersServed);
+
+        var doneBatch = engine.Render();
+        Assert.Contains(SoundEvent.ServeSuccess, doneBatch.SoundEvents);
+        Assert.Contains(doneBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "+44.000đ (GrabFood)");
+    }
+
+    [Fact]
+    public void OnlineDeliveryShippers_SupportsAllBrands_UnacceptedExpiresSafely_AndWrongItemPenalizesReputation()
+    {
+        // Đủ 4 thương hiệu giao hàng: ShopeeFood, GrabFood, Xanh SM, BeFood với màu nhận diện riêng
+        Assert.Equal(4, DeliveryBrandCatalog.AllBrands.Count);
+        Assert.Contains(DeliveryBrandCatalog.AllBrands, b => b.Brand == DeliveryBrand.ShopeeFood && b.Name == "ShopeeFood");
+        Assert.Contains(DeliveryBrandCatalog.AllBrands, b => b.Brand == DeliveryBrand.GrabFood && b.Name == "GrabFood");
+        Assert.Contains(DeliveryBrandCatalog.AllBrands, b => b.Brand == DeliveryBrand.XanhSM && b.Name == "Xanh SM");
+        Assert.Contains(DeliveryBrandCatalog.AllBrands, b => b.Brand == DeliveryBrand.BeFood && b.Name == "BeFood");
+
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+
+        // Khách 1: 4 ints (0,0,0,0), 1 double (0.5).
+        // Đơn Online 1: ShopeeFood (0), 1 món (0.5), Trà sữa (0) Size S (0) -> không bấm nhận, tự hết hạn sau 20s không trừ tim.
+        // Đơn Online 2: Xanh SM (2), 1 món (0.5), Trà sữa (0) Size S (0) -> nhận đơn rồi giao sai món -> mất 1 tim.
+        var engine = new GameEngine(new SequenceRandomSource([0.5, 0.5, 0.5], [0, 0, 0, 0, 0, 0, 0, 2, 0, 0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        // Đơn ShopeeFood nổ lúc 11.5s -> bỏ qua 20.1s -> hết hạn nhận an toàn, giữ nguyên 5 Tim
+        AdvanceSeconds(engine, 11.6);
+        var shopeeOrder = Assert.Single(engine.Session.OnlineOrderSlots, o => o != null)!;
+        Assert.Equal(DeliveryBrand.ShopeeFood, shopeeOrder.Brand);
+
+        AdvanceSeconds(engine, 20.1);
+        Assert.Null(engine.Session.OnlineOrderSlots[0]);
+        Assert.Equal(5, engine.Session.Reputation);
+
+        // Đơn thứ 2 là Xanh SM (vì OnlineOrderSpawnTimer đã reset 14.5s từ lúc 11.5s -> nổ vào khoảng 26.0s ở Slot 1)
+        var xanhSmOrder = Assert.Single(engine.Session.OnlineOrderSlots, o => o != null)!;
+        Assert.Equal(DeliveryBrand.XanhSM, xanhSmOrder.Brand);
+        ClickHitbox(engine, HitboxIds.AcceptOnlineOrder(xanhSmOrder.SlotIndex));
+        AdvanceSeconds(engine, 0.8);
+        Assert.Equal(OnlineOrderPhase.ShipperWaiting, xanhSmOrder.Phase);
+
+        // Giao nhầm Cá viên chiên cho Shipper Xanh SM đang chờ Trà sữa -> trừ 1 Tim Reputation
+        ClickHitbox(engine, HitboxIds.SnackButton(MenuCatalog.SnackFriedFishBallsId));
+        AdvanceSeconds(engine, 3.1);
+        ClickHitbox(engine, HitboxIds.WarmingTraySlot(0));
+        ClickHitbox(engine, HitboxIds.OnlineOrderSlot(xanhSmOrder.SlotIndex));
+
+        Assert.Null(engine.Session.OnlineOrderSlots[xanhSmOrder.SlotIndex]);
+        Assert.Equal(4, engine.Session.Reputation);
+        Assert.Equal(1, engine.Session.CustomersLost);
+        Assert.Contains(SoundEvent.CustomerAngry, engine.Render().SoundEvents);
     }
 }

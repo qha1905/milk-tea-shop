@@ -9,6 +9,7 @@ namespace MilkTeaShop.App.Systems;
 public sealed class ServingPhaseSystem
 {
     private readonly CustomerSystem _customerSystem = new();
+    private readonly OnlineOrderSystem _onlineOrderSystem = new();
     private readonly DrinkStationSystem _drinkStationSystem = new();
     private readonly SnackStationSystem _snackStationSystem = new();
     private readonly ServingInteractionSystem _interactionSystem = new();
@@ -50,6 +51,7 @@ public sealed class ServingPhaseSystem
 
         session.ElapsedVisualTime += stepDelta;
         _customerSystem.Update(session, stepDelta, random, pendingSounds, _guidedTutorialSystem);
+        _onlineOrderSystem.Update(session, stepDelta, random, pendingSounds);
         _drinkStationSystem.Update(session, stepDelta, pendingSounds);
         _snackStationSystem.Update(session, stepDelta, pendingSounds);
         _interactionSystem.UpdateEffects(session, stepDelta);

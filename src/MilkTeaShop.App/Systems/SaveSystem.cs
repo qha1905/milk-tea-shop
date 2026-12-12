@@ -21,6 +21,7 @@ public sealed class SaveSystem
             PatienceUpgradeLevel = session.PatienceUpgradeLevel,
             ShopExpansionLevel = session.ShopExpansionLevel,
             TotalCustomersServed = session.TotalCustomersServed,
+            TotalOnlineOrdersCompleted = session.TotalOnlineOrdersCompleted,
             UnlockedMenuItemIds = session.UnlockedMenuItemIds.OrderBy(id => id, StringComparer.Ordinal).ToList(),
             IsMuted = session.IsMuted,
             ActiveMusicTrackId = session.ActiveMusicTrackId,
@@ -118,6 +119,7 @@ public sealed class SaveSystem
         session.PatienceUpgradeLevel = data.PatienceUpgradeLevel;
         session.ShopExpansionLevel = data.ShopExpansionLevel;
         session.TotalCustomersServed = data.TotalCustomersServed;
+        session.TotalOnlineOrdersCompleted = data.TotalOnlineOrdersCompleted;
         session.IsMuted = data.IsMuted;
         session.ActiveMusicTrackId = LofiMusicCatalog.ContainsTrack(data.ActiveMusicTrackId)
             ? data.ActiveMusicTrackId!
@@ -145,7 +147,10 @@ public sealed class SaveSystem
             return false;
         }
 
-        if (data.Day < GameConstants.InitialDay || data.Money < 0 || data.TotalCustomersServed < 0)
+        if (data.Day < GameConstants.InitialDay
+            || data.Money < 0
+            || data.TotalCustomersServed < 0
+            || data.TotalOnlineOrdersCompleted < 0)
         {
             return false;
         }

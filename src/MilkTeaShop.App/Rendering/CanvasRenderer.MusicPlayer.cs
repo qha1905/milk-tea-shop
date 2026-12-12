@@ -22,7 +22,7 @@ public sealed partial class CanvasRenderer
             ctx.Draw(RenderCommand.DrawRect(0, 0, GameConstants.LogicalWidth, GameConstants.LogicalHeight, "#2B1B14", alpha: 0.60));
             ctx.Draw(RenderCommand.DrawRoundRect(300, 96, 680, 514, 24, "#FFFDF9", "#DEC3A8", 3));
             ctx.Draw(RenderCommand.DrawRoundRect(300, 96, 680, 62, 24, "#5C3D2E", "#5C3D2E", 1));
-            ctx.Draw(RenderCommand.DrawText("Nhạc Nền Quán • Lofi Viral TikTok", 640, 127, UiFont("700 22px"), "#FFF8EE", "center", "middle"));
+            ctx.Draw(RenderCommand.DrawText("Nhạc Nền Quán • Nhạc Có Lời TikTok", 640, 127, UiFont("700 22px"), "#FFF8EE", "center", "middle"));
 
             // Khung đang phát (Now Playing + Đĩa than xoay + Equalizer)
             ctx.Draw(RenderCommand.DrawRoundRect(336, 170, 608, 68, 16, "#FAF3EA", activeTrack.AccentColor, 2));
@@ -40,7 +40,7 @@ public sealed partial class CanvasRenderer
             var statusLabel = session.IsMuted
                 ? "Đang tắt tiếng toàn quán (bấm Âm: Bật trên HUD)"
                 : session.IsMusicPlaying
-                    ? $"Đang phát • {activeTrack.Title} ({activeTrack.Bpm} BPM)"
+                    ? $"Đang phát có lời • {activeTrack.Title}"
                     : $"Đang tạm dừng • {activeTrack.Title}";
             ctx.Draw(RenderCommand.DrawText(statusLabel, 410, 194, UiFont("700 15px"), "#5C3D2E", "left", "middle"));
             ctx.Draw(RenderCommand.DrawText(activeTrack.Subtitle, 410, 216, UiFont("500 12px"), "#8C6249", "left", "middle"));
@@ -61,7 +61,7 @@ public sealed partial class CanvasRenderer
             }
         }
 
-        // Danh sách 4 bản nhạc Lo-fi xu hướng
+        // Danh sách 4 ca khúc có lời viral TikTok
         for (var i = 0; i < LofiMusicCatalog.AllTracks.Count; i++)
         {
             var track = LofiMusicCatalog.AllTracks[i];
@@ -84,9 +84,9 @@ public sealed partial class CanvasRenderer
             ctx.Draw(RenderCommand.DrawText(track.Title, box.X + 50, box.Y + 20, UiFont("700 15px"), "#5C3D2E", "left", "middle"));
             ctx.Draw(RenderCommand.DrawText(track.Subtitle, box.X + 50, box.Y + 40, UiFont("500 11.5px"), "#8C6249", "left", "middle"));
 
-            // Thẻ thể loại & trạng thái phát
-            ctx.Draw(RenderCommand.DrawRoundRect(box.X + 432, box.Y + 15, 76, 28, 9, "#FAF3EA", "#DEC3A8", 1.2));
-            ctx.Draw(RenderCommand.DrawText(track.MoodTag, box.X + 470, box.Y + 29, UiFont("700 11px"), "#6E4F3D", "center", "middle"));
+            // Thẻ thể loại (Có lời) & trạng thái phát
+            ctx.Draw(RenderCommand.DrawRoundRect(box.X + 422, box.Y + 15, 86, 28, 9, "#FAF3EA", "#DEC3A8", 1.2));
+            ctx.Draw(RenderCommand.DrawText(track.MoodTag, box.X + 465, box.Y + 29, UiFont("700 10.5px"), "#6E4F3D", "center", "middle"));
 
             var badgeFill = isSelected && session.IsMusicPlaying ? "#4D8B52" : "#EFE6DC";
             var badgeTextColor = isSelected && session.IsMusicPlaying ? "#FFFFFF" : "#6E4F3D";

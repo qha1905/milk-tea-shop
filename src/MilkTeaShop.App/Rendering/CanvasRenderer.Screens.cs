@@ -279,16 +279,21 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRoundRect(32, 84, 310, 64, 20, "#F4DFC8", "#DEC3A8", 2));
         ctx.Draw(RenderCommand.DrawText($"Đóng quán • Ngày {session.Day}", 187, 116, UiFont("700 21px"), "#5C3D2E", "center", "middle"));
 
-        RenderSummaryStatCard(ctx, 52, 172, "Doanh thu ngày (gồm Tip)", CurrencyFormatter.FormatVnd(session.DayRevenue), "#4D8B52", "#EDF7EE");
-        RenderSummaryStatCard(ctx, 52, 276, "Khách phục vụ thành công", $"{session.CustomersServed}", "#5C3D2E", "#FAF3EA");
-        RenderSummaryStatCard(ctx, 52, 380, "Khách bỏ đi", $"{session.CustomersLost}", session.CustomersLost > 0 ? "#C0392B" : "#5C3D2E", "#FDF2F0");
+        RenderSummaryStatCard(ctx, 52, 172, "Doanh thu ngày (gồm Tip & App)", CurrencyFormatter.FormatVnd(session.DayRevenue), "#4D8B52", "#EDF7EE");
+        var servedValue = session.OnlineOrdersCompleted > 0
+            ? $"{session.CustomersServed} ({session.OnlineOrdersCompleted} App)"
+            : $"{session.CustomersServed}";
+        RenderSummaryStatCard(ctx, 52, 276, "Đơn phục vụ (Tại bàn + Shipper)", servedValue, "#5C3D2E", "#FAF3EA");
+        RenderSummaryStatCard(ctx, 52, 380, "Khách / Shipper bỏ đi", $"{session.CustomersLost}", session.CustomersLost > 0 ? "#C0392B" : "#5C3D2E", "#FDF2F0");
 
         var repHint = session.Reputation < session.MaxReputation
             ? "Mở quán sáng mai: hồi +1 Tim uy tín"
             : $"Cấp quán hiện tại: Cấp {session.ShopLevel}";
         ctx.Draw(RenderCommand.DrawRoundRect(52, 496, 270, 76, 14, "#FFF6E9", "#E5C6A8", 1.5));
         ctx.Draw(RenderCommand.DrawText(repHint, 187, 524, UiFont("700 13.5px"), "#5C3D2E", "center", "middle"));
-        ctx.Draw(RenderCommand.DrawText($"Tổng khách đã phục vụ: {session.TotalCustomersServed}", 187, 548, UiFont("500 12px"), "#8C6249", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText(
+            $"Tổng đơn đã bán: {session.TotalCustomersServed} (Online: {session.TotalOnlineOrdersCompleted})",
+            187, 548, UiFont("500 11.5px"), "#8C6249", "center", "middle"));
     }
 
     private static void RenderSummaryStatCard(

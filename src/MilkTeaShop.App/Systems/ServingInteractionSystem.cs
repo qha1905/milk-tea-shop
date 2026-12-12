@@ -87,6 +87,15 @@ public sealed class ServingInteractionSystem
             return true;
         }
 
+        // Bấm nút Nhận đơn Online (ShopeeFood / GrabFood / Xanh SM / BeFood) -> gọi Shipper đến lấy đơn
+        if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.AcceptOnlineOrderPrefix, out var acceptOnlineSlot))
+        {
+            if (OnlineOrderSystem.AcceptOnlineOrder(session, acceptOnlineSlot, pendingSounds))
+            {
+                return true;
+            }
+        }
+
         // Bấm nút Xác nhận đơn trên Quầy Thu Ngân -> khách đi về bàn
         if (hitbox.Id == HitboxIds.ConfirmOrderButton)
         {
@@ -126,6 +135,13 @@ public sealed class ServingInteractionSystem
                 return true;
             }
 
+            if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.OnlineOrderSlotPrefix, out var onlineSlot))
+            {
+                OnlineOrderSystem.DeliverItemToShipper(session, selectedSlot, onlineSlot, hitbox, pendingSounds);
+                session.ClearActiveSelections();
+                return true;
+            }
+
             if (hitbox.Id == HitboxIds.TrashButton)
             {
                 DiscardItem(session, selectedSlot, pendingSounds);
@@ -156,6 +172,10 @@ public sealed class ServingInteractionSystem
                 if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.CustomerSlotPrefix, out var customerSlot))
                 {
                     DeliverItemToCustomer(session, pressedSlot, customerSlot, hitbox, random, pendingSounds);
+                }
+                else if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.OnlineOrderSlotPrefix, out var onlineSlot))
+                {
+                    OnlineOrderSystem.DeliverItemToShipper(session, pressedSlot, onlineSlot, hitbox, pendingSounds);
                 }
                 else if (hitbox.Id == HitboxIds.TrashButton)
                 {

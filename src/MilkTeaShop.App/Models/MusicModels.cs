@@ -1,7 +1,7 @@
 namespace MilkTeaShop.App.Models;
 
 /// <summary>
-/// Định nghĩa một bản nhạc nền Lo-fi lấy cảm hứng từ các ca khúc viral TikTok hợp vibe quán.
+/// Định nghĩa một bản nhạc nền có lời (phát bản vocal chính thức qua YouTube, tự dự phòng Lofi khi mất mạng).
 /// </summary>
 public sealed record LofiTrackDefinition(
     string Id,
@@ -9,10 +9,11 @@ public sealed record LofiTrackDefinition(
     string Subtitle,
     string MoodTag,
     int Bpm,
-    string AccentColor);
+    string AccentColor,
+    string YouTubeVideoId);
 
 /// <summary>
-/// Danh sách nhạc nền Lo-fi viral TikTok Việt Nam chill quán cà phê & trà sữa.
+/// Danh sách 4 ca khúc có lời đang viral TikTok Việt Nam phù hợp vibe quán trà sữa & cà phê.
 /// </summary>
 public static class LofiMusicCatalog
 {
@@ -27,32 +28,36 @@ public static class LofiMusicCatalog
     [
         new(
             PhepMauId,
-            "Phép Màu (Lofi Chill)",
-            "MAYDAYs ft. Minh Tốc • OST Đàn Cá Gỗ • Vibe quán chill nhẹ",
-            "Hot TikTok",
+            "Phép Màu (Có lời)",
+            "MAYDAYs ft. Minh Tốc • OST Đàn Cá Gỗ • Bản có lời chính thức",
+            "Có lời • Hot",
             76,
-            "#E07A5F"),
+            "#E07A5F",
+            "jPjQJYKhhk4"),
         new(
             TungNgayYeuEmId,
-            "Từng Ngày Yêu Em (Lofi)",
-            "Bùi Trường Linh • Giai điệu lãng mạn, ngọt dịu buổi chiều",
-            "Viral TikTok",
+            "Từng Ngày Yêu Em (Có lời)",
+            "buitruonglinh • Bản có lời chính thức • Ngọt dịu vibe quán",
+            "Có lời • Chill",
             82,
-            "#68B66D"),
+            "#68B66D",
+            "f-VsoLm4i5c"),
         new(
             BauTroiMoiId,
-            "Bầu Trời Mới (Acoustic Lofi)",
-            "Da LAB ft. Minh Tốc & Lam • Nhịp tươi sáng mở quán",
-            "Trending",
+            "Bầu Trời Mới (Có lời)",
+            "Da LAB ft. Minh Tốc & Lam • Bản có lời tươi sáng mở quán",
+            "Có lời • Vibe",
             86,
-            "#6C9BCF"),
+            "#6C9BCF",
+            "Z1D26z9l8y8"),
         new(
             ChuyenChungTaSauNayId,
-            "Chuyện Chúng Ta Sau Này (Lofi)",
-            "Slowed + Reverb • Deep Rhodes chill sâu lắng buổi tối",
-            "Chill Đêm",
+            "Chuyện Chúng Ta Sau Này (Có lời)",
+            "Hải Đăng Doo ft. Weeza • Bản có lời chill sâu lắng buổi tối",
+            "Có lời • Đêm",
             70,
-            "#8F5678")
+            "#8F5678",
+            "n8mpshmZ1L4")
     ];
 
     private static readonly Dictionary<string, LofiTrackDefinition> TracksById =
