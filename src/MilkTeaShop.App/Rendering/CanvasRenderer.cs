@@ -12,6 +12,14 @@ public sealed class CanvasRenderer
 
     public IReadOnlyList<Hitbox> GetMenuHitboxes() => [NewGameHitbox];
 
+    public IReadOnlyList<Hitbox> GetPlayingHitboxes(GameSessionState session)
+    {
+        var hitboxes = new List<Hitbox>();
+        CollectCustomerHitboxes(hitboxes, session);
+        CollectDrinkStationHitboxes(hitboxes, session);
+        return hitboxes;
+    }
+
     public RenderBatch Render(
         GameState state,
         GameSessionState session,
@@ -27,13 +35,17 @@ public sealed class CanvasRenderer
         }
         else if (state == GameState.Playing)
         {
-            RenderPlaying(commands, hitboxes, session);
+            RenderPlaying(commands, hitboxes, session, input);
         }
 
         return new RenderBatch(commands, hitboxes, soundEvents);
     }
 
-    private static void RenderPlaying(List<RenderCommand> commands, List<Hitbox> hitboxes, GameSessionState session)
+    private static void RenderPlaying(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input)
     {
         // Nền tường quán ấm áp và khu vực khách đứng chờ
         commands.Add(RenderCommand.DrawGradientRect(0, 64, GameConstants.LogicalWidth, 276, "#FFF8EE", "#F9E7D2"));
@@ -55,13 +67,438 @@ public sealed class CanvasRenderer
 
         // Khung 2 trạm chế biến (Drink Station + Drink Counter bên trái, Snack Station + Warming Tray bên phải)
         commands.Add(RenderCommand.DrawRoundRect(28, 392, 600, 304, 18, "#FFFDF9", "#DEC3A8", 2.5));
-        commands.Add(RenderCommand.DrawText("Quầy Pha Chế (Drink Station)", 52, 422, "700 18px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
+        commands.Add(RenderCommand.DrawText("Quầy Pha Chế (Drink Station)", 52, 418, "700 18px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
 
         commands.Add(RenderCommand.DrawRoundRect(652, 392, 600, 304, 18, "#FFFDF9", "#DEC3A8", 2.5));
-        commands.Add(RenderCommand.DrawText("Quầy Ăn Vặt (Snack Station)", 676, 422, "700 18px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
+        commands.Add(RenderCommand.DrawText("Quầy Ăn Vặt (Snack Station)", 676, 418, "700 18px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
 
         // Thanh HUD cạnh trên
         RenderHud(commands, session);
+
+        // Khách hàng tại quầy (tối đa 4 slot)
+        RenderCustomers(commands, hitboxes, session);
+
+        // Khu vực Drink Station & Drink Counter
+        RenderDrinkStation(commands, hitboxes, session, input);
+
+        // Hiệu ứng chữ bay (FloatingText)
+        RenderFloatingTexts(commands, session);
+
+        // Món đang được kéo-thả theo con trỏ
+        RenderDraggedItem(commands, session);
+    }
+
+    private static void CollectCustomerHitboxes(List<Hitbox> hitboxes, GameSessionState session)
+    {
+        for (var i = 0; i < session.CustomerSlots.Length; i++)
+        {
+            if (session.CustomerSlots[i] is not null)
+            {
+                hitboxes.Add(GetCustomerSlotHitbox(i));
+            }
+        }
+    }
+
+    private static readonly Hitbox ClearDrinkHitbox = new(HitboxIds.ClearDrinkButton, 206, 598, 98, 42);
+    private static readonly Hitbox BrewDrinkHitbox = new(HitboxIds.BrewDrinkButton, 314, 598, 108, 42);
+    private static readonly Hitbox TrashHitbox = new(HitboxIds.TrashButton, 438, 594, 176, 82);
+
+    private static Hitbox GetDrinkCounterSlotHitbox(int slotIndex)
+    {
+        var x = 438.0 + slotIndex * 92.0;
+        return new Hitbox(HitboxIds.DrinkCounterSlot(slotIndex), x, 466, 84, 108);
+    }
+
+    private static void CollectDrinkStationHitboxes(List<Hitbox> hitboxes, GameSessionState session)
+    {
+        IngredientGroup[] groups = [IngredientGroup.Base, IngredientGroup.Mix, IngredientGroup.Topping];
+        for (var col = 0; col < groups.Length; col++)
+        {
+            var items = MenuCatalog.GetIngredientsForGroup(groups[col], session.UnlockedMenuItemIds);
+            for (var row = 0; row < items.Count; row++)
+            {
+                hitboxes.Add(GetIngredientHitbox(items[row].Id, col, row));
+            }
+        }
+
+        hitboxes.Add(ClearDrinkHitbox);
+        hitboxes.Add(BrewDrinkHitbox);
+        hitboxes.Add(TrashHitbox);
+
+        for (var i = 0; i < GameConstants.MaxDrinkCounterCapacity; i++)
+        {
+            if (session.DrinkStation.DrinkCounterSlots[i] is not null)
+            {
+                hitboxes.Add(GetDrinkCounterSlotHitbox(i));
+            }
+        }
+    }
+
+    private static Hitbox GetIngredientHitbox(string ingredientId, int col, int row)
+    {
+        var x = 44.0 + col * 128.0;
+        var y = 466.0 + row * 56.0;
+        return new Hitbox(HitboxIds.Ingredient(ingredientId), x, y, 118, 46);
+    }
+
+    private static void RenderDrinkStation(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input)
+    {
+        var station = session.DrinkStation;
+        RenderIngredientColumns(commands, hitboxes, session, input, station);
+        RenderMixingCupPreview(commands, 44, 594, 152, 82, station);
+        RenderBrewControls(commands, hitboxes, input, station);
+        RenderDrinkCounterSlots(commands, hitboxes, station);
+        RenderTrashBin(commands, hitboxes, input, station);
+    }
+
+    private static void RenderIngredientColumns(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input,
+        DrinkStationState station)
+    {
+        IngredientGroup[] groups = [IngredientGroup.Base, IngredientGroup.Mix, IngredientGroup.Topping];
+        string[] groupTitles = ["Cốt trà", "Pha nền", "Topping"];
+
+        for (var col = 0; col < groups.Length; col++)
+        {
+            var colX = 44.0 + col * 128.0;
+            commands.Add(RenderCommand.DrawText(groupTitles[col], colX + 59, 448, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
+
+            var items = MenuCatalog.GetIngredientsForGroup(groups[col], session.UnlockedMenuItemIds);
+            for (var row = 0; row < items.Count; row++)
+            {
+                var ing = items[row];
+                var box = GetIngredientHitbox(ing.Id, col, row);
+                hitboxes.Add(box);
+
+                var isSelected = ing.Group switch
+                {
+                    IngredientGroup.Base => station.SelectedBaseId == ing.Id,
+                    IngredientGroup.Mix => station.SelectedMixId == ing.Id,
+                    IngredientGroup.Topping => station.SelectedToppingId == ing.Id,
+                    _ => false
+                };
+
+                var isHovered = box.Contains(input.PointerX, input.PointerY);
+                var fill = isSelected ? "#FDE2B8" : isHovered ? "#FAF0E4" : "#FFF8EE";
+                var stroke = isSelected ? "#E07A5F" : "#D7BEA8";
+                commands.Add(RenderCommand.DrawRoundRect(box.X, box.Y, box.Width, box.Height, 10, fill, stroke, isSelected ? 2.5 : 1.5));
+                commands.Add(RenderCommand.DrawCircle(box.X + 18, box.Y + box.Height / 2, 9, ing.Color, ing.AccentColor, 1.5));
+                commands.Add(RenderCommand.DrawText(ing.Name, box.X + 34, box.Y + box.Height / 2, "600 13px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
+            }
+        }
+    }
+
+    private static void RenderBrewControls(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        InputState input,
+        DrinkStationState station)
+    {
+        var clearHover = ClearDrinkHitbox.Contains(input.PointerX, input.PointerY);
+        commands.Add(RenderCommand.DrawRoundRect(ClearDrinkHitbox.X, ClearDrinkHitbox.Y, ClearDrinkHitbox.Width, ClearDrinkHitbox.Height, 10, clearHover ? "#F4DDD6" : "#FCEAE4", "#D98A7C", 1.8));
+        commands.Add(RenderCommand.DrawText("Xóa ly", ClearDrinkHitbox.X + ClearDrinkHitbox.Width / 2, ClearDrinkHitbox.Y + ClearDrinkHitbox.Height / 2, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#9E3B2E", "center", "middle"));
+        hitboxes.Add(ClearDrinkHitbox);
+
+        var brewDisabled = station.IsBrewing || station.DrinkCounterCount >= GameConstants.MaxDrinkCounterCapacity;
+        var brewHover = !brewDisabled && BrewDrinkHitbox.Contains(input.PointerX, input.PointerY);
+        var brewFill = brewDisabled ? "#D8CFC6" : brewHover ? "#68B66D" : "#7BC47F";
+        var brewStroke = brewDisabled ? "#A89B8E" : "#4D8B52";
+        commands.Add(RenderCommand.DrawRoundRect(BrewDrinkHitbox.X, BrewDrinkHitbox.Y, BrewDrinkHitbox.Width, BrewDrinkHitbox.Height, 10, brewFill, brewStroke, 2));
+        commands.Add(RenderCommand.DrawText("Pha/Lắc", BrewDrinkHitbox.X + BrewDrinkHitbox.Width / 2, BrewDrinkHitbox.Y + BrewDrinkHitbox.Height / 2, "700 15px 'Segoe UI', 'Nunito', sans-serif", "#FFFFFF", "center", "middle"));
+        hitboxes.Add(BrewDrinkHitbox);
+
+        if (station.IsBrewing)
+        {
+            commands.Add(RenderCommand.DrawRoundRect(206, 652, 216, 18, 8, "#EFE4D8", "#C8A98E", 1.5));
+            var barW = Math.Max(0, 212 * station.BrewProgress);
+            if (barW > 1)
+            {
+                commands.Add(RenderCommand.DrawRoundRect(208, 654, barW, 14, 6, "#7BC47F"));
+            }
+            commands.Add(RenderCommand.DrawText("Đang lắc...", 314, 661, "700 11px 'Segoe UI', 'Nunito', sans-serif", "#3E271D", "center", "middle"));
+        }
+        else if (!string.IsNullOrEmpty(station.WarningMessage))
+        {
+            commands.Add(RenderCommand.DrawRoundRect(206, 648, 216, 26, 8, "#FDECEA", "#E05A47", 1.5));
+            commands.Add(RenderCommand.DrawText(station.WarningMessage, 314, 661, "700 13px 'Segoe UI', 'Nunito', sans-serif", "#C0392B", "center", "middle"));
+        }
+    }
+
+    private static void RenderDrinkCounterSlots(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        DrinkStationState station)
+    {
+        commands.Add(RenderCommand.DrawText($"Quầy ly ({station.DrinkCounterCount}/{GameConstants.MaxDrinkCounterCapacity})", 526, 448, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
+        for (var i = 0; i < GameConstants.MaxDrinkCounterCapacity; i++)
+        {
+            var slotBox = GetDrinkCounterSlotHitbox(i);
+            var itemId = station.DrinkCounterSlots[i];
+            var isSelected = station.SelectedCounterSlot == i;
+            var isDragged = station.IsDragging && station.PressedCounterSlot == i;
+
+            var slotFill = isSelected ? "#FDE2B8" : "#FAF3EA";
+            var slotStroke = isSelected ? "#E07A5F" : "#D7BEA8";
+            commands.Add(RenderCommand.DrawRoundRect(slotBox.X, slotBox.Y, slotBox.Width, slotBox.Height, 12, slotFill, slotStroke, isSelected ? 2.5 : 1.5));
+
+            if (itemId is not null)
+            {
+                hitboxes.Add(slotBox);
+                var menu = MenuCatalog.GetMenuItem(itemId);
+                if (!isDragged)
+                {
+                    RenderMiniDrinkIcon(commands, slotBox.X + slotBox.Width / 2, slotBox.Y + 46, menu, 1.1);
+                }
+                commands.Add(RenderCommand.DrawText(menu.Category == MenuItemCategory.Drink ? $"${menu.Price}" : menu.Name, slotBox.X + slotBox.Width / 2, slotBox.Y + 90, "700 12px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "center", "middle"));
+            }
+            else
+            {
+                commands.Add(RenderCommand.DrawText("Trống", slotBox.X + slotBox.Width / 2, slotBox.Y + slotBox.Height / 2, "500 12px 'Segoe UI', 'Nunito', sans-serif", "#B99E86", "center", "middle"));
+            }
+        }
+    }
+
+    private static void RenderTrashBin(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        InputState input,
+        DrinkStationState station)
+    {
+        var trashHover = TrashHitbox.Contains(input.PointerX, input.PointerY);
+        var trashActive = station.SelectedCounterSlot is not null || station.IsDragging;
+        var trashFill = trashHover && trashActive ? "#FADBD8" : "#F9EFEA";
+        var trashStroke = trashHover && trashActive ? "#E05A47" : "#C8A98E";
+        commands.Add(RenderCommand.DrawRoundRect(TrashHitbox.X, TrashHitbox.Y, TrashHitbox.Width, TrashHitbox.Height, 12, trashFill, trashStroke, trashHover ? 2.2 : 1.5));
+        commands.Add(RenderCommand.DrawRoundRect(TrashHitbox.X + 22, TrashHitbox.Y + 26, 26, 32, 4, "#C08573", "#5C3D2E", 1.5));
+        commands.Add(RenderCommand.DrawRoundRect(TrashHitbox.X + 18, TrashHitbox.Y + 20, 34, 7, 3, "#A86D5B", "#5C3D2E", 1.5));
+        commands.Add(RenderCommand.DrawLine(TrashHitbox.X + 30, TrashHitbox.Y + 32, TrashHitbox.X + 30, TrashHitbox.Y + 52, "#FFF8EE", 1.5));
+        commands.Add(RenderCommand.DrawLine(TrashHitbox.X + 40, TrashHitbox.Y + 32, TrashHitbox.X + 40, TrashHitbox.Y + 52, "#FFF8EE", 1.5));
+        commands.Add(RenderCommand.DrawText("Thùng rác", TrashHitbox.X + 112, TrashHitbox.Y + 41, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#8C3B2E", "center", "middle"));
+        hitboxes.Add(TrashHitbox);
+    }
+
+    private static void RenderFloatingTexts(List<RenderCommand> commands, GameSessionState session)
+    {
+        foreach (var text in session.FloatingTexts)
+        {
+            commands.Add(RenderCommand.DrawText(
+                text.Text,
+                text.X,
+                text.Y,
+                "700 24px 'Segoe UI', 'Nunito', sans-serif",
+                text.Color,
+                "center",
+                "middle",
+                text.Alpha));
+        }
+    }
+
+    private static void RenderDraggedItem(List<RenderCommand> commands, GameSessionState session)
+    {
+        var station = session.DrinkStation;
+        if (!station.IsDragging || station.PressedCounterSlot is not { } slot)
+        {
+            return;
+        }
+
+        var itemId = station.DrinkCounterSlots[slot];
+        if (itemId is null)
+        {
+            return;
+        }
+
+        var menu = MenuCatalog.GetMenuItem(itemId);
+        commands.Add(RenderCommand.DrawCircle(station.DragPointerX, station.DragPointerY, 30, "#FFFDF9", "#E07A5F", 2, 0.9));
+        RenderMiniDrinkIcon(commands, station.DragPointerX, station.DragPointerY + 4, menu, 1.15);
+    }
+
+    private static void RenderMixingCupPreview(
+        List<RenderCommand> commands,
+        double x,
+        double y,
+        double width,
+        double height,
+        DrinkStationState station)
+    {
+        commands.Add(RenderCommand.DrawRoundRect(x, y, width, height, 12, "#FAF3EA", "#DEC3A8", 1.5));
+        commands.Add(RenderCommand.DrawText("Ly đang chọn", x + width / 2, y + 14, "700 12px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
+
+        string?[] selectedIds = [station.SelectedBaseId, station.SelectedMixId, station.SelectedToppingId];
+        string[] slotLabels = ["Trà", "Nền", "Top"];
+        for (var i = 0; i < 3; i++)
+        {
+            var cx = x + 30 + i * 46;
+            var cy = y + 48;
+            if (selectedIds[i] is { } id)
+            {
+                var ing = MenuCatalog.GetIngredient(id);
+                commands.Add(RenderCommand.DrawCircle(cx, cy, 14, ing.Color, ing.AccentColor, 2));
+            }
+            else
+            {
+                commands.Add(RenderCommand.DrawCircle(cx, cy, 14, "#EFE4D8", "#D7BEA8", 1.5));
+            }
+            commands.Add(RenderCommand.DrawText(slotLabels[i], cx, y + 70, "600 10px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
+        }
+    }
+
+    private static Hitbox GetCustomerSlotHitbox(int slotIndex)
+    {
+        var centerX = 240.0 + slotIndex * 265.0;
+        return new Hitbox(HitboxIds.CustomerSlot(slotIndex), centerX - 95, 92, 190, 238);
+    }
+
+    private static void RenderCustomers(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session)
+    {
+        for (var i = 0; i < session.CustomerSlots.Length; i++)
+        {
+            var customer = session.CustomerSlots[i];
+            if (customer is null)
+            {
+                continue;
+            }
+
+            var hitbox = GetCustomerSlotHitbox(i);
+            hitboxes.Add(hitbox);
+
+            var ease = 1.0 - Math.Pow(1.0 - customer.EnterProgress, 3);
+            var slideOffset = (1.0 - ease) * -90.0;
+            var cx = hitbox.X + hitbox.Width / 2 + slideOffset;
+            var cy = 266.0;
+
+            RenderCustomerAvatar(commands, cx, cy, customer);
+            RenderOrderBubble(commands, cx, 138.0, customer);
+            RenderPatienceBar(commands, cx - 54, 198.0, 108.0, 11.0, customer);
+        }
+    }
+
+    private static void RenderCustomerAvatar(
+        List<RenderCommand> commands,
+        double cx,
+        double cy,
+        CustomerState customer)
+    {
+        string[] shirtColors = ["#6C9BCF", "#E07A5F", "#81B29A", "#B5838D"];
+        string[] hairColors = ["#3D2B1F", "#5C3D2E", "#2B2D42", "#7F4F24"];
+        var shirt = shirtColors[customer.AvatarVariant % shirtColors.Length];
+        var hair = hairColors[customer.AvatarVariant % hairColors.Length];
+
+        // Thân áo
+        commands.Add(RenderCommand.DrawRoundRect(cx - 32, cy + 12, 64, 52, 18, shirt, "#5C3D2E", 2));
+
+        // Tóc sau & đầu
+        commands.Add(RenderCommand.DrawCircle(cx, cy - 14, 28, hair));
+        commands.Add(RenderCommand.DrawCircle(cx, cy - 10, 24, "#FDE2C8", "#5C3D2E", 2));
+
+        // Tóc mái
+        commands.Add(RenderCommand.DrawArc(cx, cy - 15, 24, Math.PI, Math.PI * 2, null, 0, hair));
+
+        // Mắt & biểu cảm theo Patience
+        commands.Add(RenderCommand.DrawCircle(cx - 8, cy - 10, 2.8, "#3E271D"));
+        commands.Add(RenderCommand.DrawCircle(cx + 8, cy - 10, 2.8, "#3E271D"));
+
+        if (customer.PatienceLevel == PatienceLevel.Green)
+        {
+            commands.Add(RenderCommand.DrawArc(cx, cy - 3, 7, 0.15 * Math.PI, 0.85 * Math.PI, "#3E271D", 2));
+        }
+        else if (customer.PatienceLevel == PatienceLevel.Yellow)
+        {
+            commands.Add(RenderCommand.DrawLine(cx - 6, cy + 2, cx + 6, cy + 2, "#3E271D", 2));
+        }
+        else
+        {
+            commands.Add(RenderCommand.DrawArc(cx, cy + 6, 7, 1.15 * Math.PI, 1.85 * Math.PI, "#A8332A", 2));
+        }
+    }
+
+    private static void RenderOrderBubble(
+        List<RenderCommand> commands,
+        double cx,
+        double cy,
+        CustomerState customer)
+    {
+        var count = customer.Order.Items.Count;
+        var width = count == 2 ? 156.0 : 94.0;
+        var height = 62.0;
+        var bx = cx - width / 2;
+        var by = cy - height / 2;
+
+        commands.Add(RenderCommand.DrawRoundRect(bx, by, width, height, 14, "#FFFFFF", "#C8A98E", 2));
+
+        for (var i = 0; i < count; i++)
+        {
+            var item = customer.Order.Items[i];
+            var menu = MenuCatalog.GetMenuItem(item.MenuItemId);
+            var itemCx = count == 1 ? cx : bx + 42 + i * 72;
+            var itemCy = cy - 2;
+
+            RenderMiniDrinkIcon(commands, itemCx, itemCy, menu, 0.62);
+
+            if (item.IsCompleted)
+            {
+                // Tick xanh đánh dấu đã giao món này
+                commands.Add(RenderCommand.DrawCircle(itemCx + 15, itemCy - 12, 9, "#4CAF50", "#FFFFFF", 1.5));
+                commands.Add(RenderCommand.DrawLine(itemCx + 11, itemCy - 12, itemCx + 14, itemCy - 9, "#FFFFFF", 2.2));
+                commands.Add(RenderCommand.DrawLine(itemCx + 14, itemCy - 9, itemCx + 19, itemCy - 15, "#FFFFFF", 2.2));
+            }
+        }
+    }
+
+    private static void RenderMiniDrinkIcon(
+        List<RenderCommand> commands,
+        double cx,
+        double cy,
+        MenuItemDefinition menu,
+        double scale)
+    {
+        var cupW = 28 * scale;
+        var cupH = 36 * scale;
+        commands.Add(RenderCommand.DrawLine(
+            cx + 4 * scale, cy - 10 * scale,
+            cx + 11 * scale, cy - 28 * scale,
+            menu.AccentColor, Math.Max(2, 4 * scale)));
+        commands.Add(RenderCommand.DrawRoundRect(
+            cx - cupW / 2, cy - cupH / 2 + 4 * scale,
+            cupW, cupH, 6 * scale,
+            menu.PrimaryColor, "#5C3D2E", 1.8));
+        commands.Add(RenderCommand.DrawRoundRect(
+            cx - cupW / 2 - 2 * scale, cy - cupH / 2,
+            cupW + 4 * scale, 9 * scale, 4 * scale,
+            menu.SecondaryColor, "#5C3D2E", 1.5));
+    }
+
+    private static void RenderPatienceBar(
+        List<RenderCommand> commands,
+        double x,
+        double y,
+        double width,
+        double height,
+        CustomerState customer)
+    {
+        commands.Add(RenderCommand.DrawRoundRect(x, y, width, height, 5, "#E8D5C4", "#8C6249", 1.5));
+
+        var fillColor = customer.PatienceLevel switch
+        {
+            PatienceLevel.Green => "#4CAF50",
+            PatienceLevel.Yellow => "#F4B942",
+            _ => "#E05A47"
+        };
+
+        var fillWidth = Math.Max(0, (width - 2) * customer.PatienceRatio);
+        if (fillWidth > 0.5)
+        {
+            commands.Add(RenderCommand.DrawRoundRect(x + 1, y + 1, fillWidth, height - 2, 4, fillColor));
+        }
     }
 
     private static void RenderHud(List<RenderCommand> commands, GameSessionState session)

@@ -12,4 +12,13 @@ public static class GameConstants
     public const int InitialDay = 1;
     public const double ServingDurationSeconds = 90.0;
     public const int MaxReputation = 5;
+
+    public const int MaxCustomerSlots = 4;
+    public const double FirstCustomerSpawnDelaySeconds = 1.5;
+    public const double CustomerEnterDurationSeconds = 0.4;
+
+    public const double DrinkBrewDurationSeconds = 2.2;
+    public const int MaxDrinkCounterCapacity = 2;
+    public const double TipThresholdRatio = 0.60;
+    public const double TipRate = 0.25;
 }

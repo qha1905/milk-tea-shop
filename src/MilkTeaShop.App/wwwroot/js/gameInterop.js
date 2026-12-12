@@ -100,6 +100,12 @@ function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
 
     for (let i = 0; i < commands.length; i++) {
         const cmd = commands[i];
+        const hasAlpha = cmd.alpha !== undefined && cmd.alpha !== null && cmd.alpha < 1;
+        if (hasAlpha) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, cmd.alpha);
+        }
+
         switch (cmd.kind) {
             case "Rect":
                 if (cmd.fill) {
@@ -149,6 +155,21 @@ function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
                 }
                 break;
 
+            case "Arc":
+                ctx.beginPath();
+                ctx.arc(cmd.x, cmd.y, cmd.radius, cmd.startAngle || 0, cmd.endAngle || Math.PI);
+                if (cmd.fill) {
+                    ctx.fillStyle = cmd.fill;
+                    ctx.fill();
+                }
+                if (cmd.stroke && cmd.lineWidth > 0) {
+                    ctx.strokeStyle = cmd.stroke;
+                    ctx.lineWidth = cmd.lineWidth;
+                    ctx.lineCap = "round";
+                    ctx.stroke();
+                }
+                break;
+
             case "Line":
                 ctx.beginPath();
                 ctx.moveTo(cmd.x, cmd.y);
@@ -179,6 +200,10 @@ function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
                     ctx.stroke();
                 }
                 break;
+        }
+
+        if (hasAlpha) {
+            ctx.restore();
         }
     }
 }
