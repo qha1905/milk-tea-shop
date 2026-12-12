@@ -7,5 +7,7 @@ public enum GameState
 {
     Menu,
     Playing,
+    Paused,
+    RecipeBook,
     Shop
 }

@@ -2,6 +2,7 @@ let activeLoopId = 0;
 
 function createAudioPlayer() {
     let audioCtx = null;
+    let isMuted = false;
 
     function ensureContext() {
         if (!audioCtx && typeof window !== "undefined") {
@@ -16,49 +17,63 @@ function createAudioPlayer() {
         return audioCtx;
     }
 
-    function playTone(freqStart, freqEnd, duration, type, gainPeak) {
+    function playTone(freqStart, freqEnd, duration, type, gainPeak, delaySeconds = 0) {
+        if (isMuted) return;
         const ctx = ensureContext();
         if (!ctx) return;
 
-        const now = ctx.currentTime;
+        const startAt = ctx.currentTime + delaySeconds;
+        const attack = Math.min(0.01, duration * 0.25);
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = type;
-        osc.frequency.setValueAtTime(freqStart, now);
+        osc.frequency.setValueAtTime(freqStart, startAt);
         if (freqEnd !== freqStart) {
-            osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), startAt + duration);
         }
 
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, startAt + attack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
 
         osc.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + duration + 0.02);
+        osc.onended = () => {
+            osc.disconnect();
+            gain.disconnect();
+        };
+        osc.start(startAt);
+        osc.stop(startAt + duration + 0.02);
     }
 
     return {
         unlock: ensureContext,
+        setMuted(muted) {
+            isMuted = Boolean(muted);
+        },
         play(soundEvent) {
+            if (isMuted) return;
+
             switch (soundEvent) {
                 case "Click":
-                    playTone(520, 680, 0.07, "sine", 0.08);
+                    playTone(520, 680, 0.065, "sine", 0.08);
                     break;
                 case "ItemReady":
-                    playTone(587, 880, 0.14, "triangle", 0.09);
+                    playTone(587, 880, 0.11, "triangle", 0.085, 0);
+                    playTone(880, 1046, 0.12, "triangle", 0.075, 0.07);
                     break;
                 case "ServeSuccess":
-                    playTone(523, 784, 0.12, "sine", 0.1);
-                    setTimeout(() => playTone(784, 1046, 0.16, "sine", 0.1), 80);
+                    playTone(523, 784, 0.11, "sine", 0.095, 0);
+                    playTone(784, 1046, 0.16, "sine", 0.1, 0.075);
                     break;
                 case "CustomerAngry":
-                    playTone(260, 150, 0.22, "sawtooth", 0.08);
+                    playTone(260, 160, 0.12, "sawtooth", 0.065, 0);
+                    playTone(210, 130, 0.16, "sawtooth", 0.06, 0.09);
                     break;
                 case "DayComplete":
-                    playTone(523, 659, 0.15, "triangle", 0.1);
-                    setTimeout(() => playTone(659, 1046, 0.28, "triangle", 0.11), 120);
+                    playTone(523, 659, 0.12, "triangle", 0.09, 0);
+                    playTone(659, 784, 0.12, "triangle", 0.095, 0.1);
+                    playTone(784, 1046, 0.24, "triangle", 0.105, 0.2);
                     break;
             }
         }
@@ -272,6 +287,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     });
 
     function handlePointerEnd(ev) {
+        audio.unlock();
         updatePointerCoords(ev);
         if (input.isDown) {
             input.isDown = false;
@@ -309,7 +325,8 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
         executeCommands(ctx, payload.commands || [], logicalWidth, logicalHeight);
 
-        if (payload.soundEvents) {
+        audio.setMuted(Boolean(payload.isMuted));
+        if (!payload.isMuted && payload.soundEvents) {
             for (let i = 0; i < payload.soundEvents.length; i++) {
                 audio.play(payload.soundEvents[i]);
             }

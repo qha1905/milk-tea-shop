@@ -19,6 +19,7 @@ public sealed class GameSessionState
     public int CustomersServed { get; set; }
     public int CustomersLost { get; set; }
     public int DayRevenue { get; set; }
+    public bool IsMuted { get; set; }
 
     public HashSet<string> UnlockedMenuItemIds { get; } =
     [

@@ -46,7 +46,7 @@ public static partial class GameInterop
         engine.Update(deltaTime, input);
         var batch = engine.Render();
 
-        var payload = new FramePayload(batch.Commands, batch.SoundEvents);
+        var payload = new FramePayload(batch.Commands, batch.SoundEvents, engine.Session.IsMuted);
         return JsonSerializer.Serialize(payload, FramePayloadJsonContext.Default.FramePayload);
     }
 
@@ -56,7 +56,8 @@ public static partial class GameInterop
 
 public sealed record FramePayload(
     IReadOnlyList<RenderCommand> Commands,
-    IReadOnlyList<SoundEvent> SoundEvents);
+    IReadOnlyList<SoundEvent> SoundEvents,
+    bool IsMuted);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
