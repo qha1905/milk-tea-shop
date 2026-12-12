@@ -21,10 +21,11 @@ public sealed class CustomerSystem
         GameSessionState session,
         double deltaTime,
         IRandomSource random,
-        List<SoundEvent> pendingSounds)
+        List<SoundEvent> pendingSounds,
+        GuidedTutorialSystem? guidedTutorialSystem = null)
     {
         UpdateActiveCustomers(session, deltaTime, pendingSounds);
-        UpdateSpawning(session, deltaTime, random);
+        UpdateSpawning(session, deltaTime, random, guidedTutorialSystem);
     }
 
     private static void UpdateActiveCustomers(
@@ -111,9 +112,18 @@ public sealed class CustomerSystem
         return remaining;
     }
 
-    private static void UpdateSpawning(GameSessionState session, double deltaTime, IRandomSource random)
+    private static void UpdateSpawning(
+        GameSessionState session,
+        double deltaTime,
+        IRandomSource random,
+        GuidedTutorialSystem? guidedTutorialSystem)
     {
         session.CustomerSpawnTimer = Math.Max(0, session.CustomerSpawnTimer - deltaTime);
+        if (guidedTutorialSystem is not null && guidedTutorialSystem.TrySpawnGuidedCustomer(session))
+        {
+            return;
+        }
+
         if (session.CustomerSpawnTimer > 1e-9)
         {
             return;

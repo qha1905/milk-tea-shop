@@ -12,8 +12,12 @@ public sealed class ServingPhaseSystem
     private readonly DrinkStationSystem _drinkStationSystem = new();
     private readonly SnackStationSystem _snackStationSystem = new();
     private readonly ServingInteractionSystem _interactionSystem = new();
+    private readonly GuidedTutorialSystem _guidedTutorialSystem = new();
 
-    public void Update(
+    public void StartGuidedTutorial(GameSessionState session) =>
+        _guidedTutorialSystem.Start(session);
+
+    public bool Update(
         GameSessionState session,
         double deltaTime,
         InputState input,
@@ -22,29 +26,34 @@ public sealed class ServingPhaseSystem
         List<SoundEvent> pendingSounds)
     {
         HandleInput(session, input, hitboxes, pendingSounds);
-        if (session.Reputation <= 0)
+        if (session.Reputation <= 0 && !session.GuidedTutorial.IsActive)
         {
             session.Reputation = 0;
-            return;
+            return false;
         }
 
         if (session.TimeRemaining <= 0)
         {
             session.TimeRemaining = 0;
-            return;
+            return false;
         }
 
         var stepDelta = Math.Min(deltaTime, session.TimeRemaining);
-        session.TimeRemaining = Math.Max(0, session.TimeRemaining - stepDelta);
-        session.ElapsedVisualTime += stepDelta;
-        if (session.TimeRemaining <= 1e-9)
+        if (!session.GuidedTutorial.IsActive)
         {
-            session.TimeRemaining = 0;
+            session.TimeRemaining = Math.Max(0, session.TimeRemaining - stepDelta);
+            if (session.TimeRemaining <= 1e-9)
+            {
+                session.TimeRemaining = 0;
+            }
         }
-        _customerSystem.Update(session, stepDelta, random, pendingSounds);
+
+        session.ElapsedVisualTime += stepDelta;
+        _customerSystem.Update(session, stepDelta, random, pendingSounds, _guidedTutorialSystem);
         _drinkStationSystem.Update(session, stepDelta, pendingSounds);
         _snackStationSystem.Update(session, stepDelta, pendingSounds);
         _interactionSystem.UpdateEffects(session, stepDelta);
+        return _guidedTutorialSystem.SyncAndUpdate(session);
     }
 
     private void HandleInput(

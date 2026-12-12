@@ -46,7 +46,7 @@ public sealed record RenderCommand
     public static RenderCommand DrawRect(double x, double y, double width, double height, string fill, string? stroke = null, double lineWidth = 0, double? alpha = null) =>
         new() { Kind = RenderCommandKind.Rect, X = x, Y = y, Width = width, Height = height, Fill = fill, Stroke = stroke, LineWidth = lineWidth, Alpha = alpha };
 
-    public static RenderCommand DrawRoundRect(double x, double y, double width, double height, double radius, string fill, string? stroke = null, double lineWidth = 0, double? alpha = null) =>
+    public static RenderCommand DrawRoundRect(double x, double y, double width, double height, double radius, string? fill, string? stroke = null, double lineWidth = 0, double? alpha = null) =>
         new() { Kind = RenderCommandKind.RoundRect, X = x, Y = y, Width = width, Height = height, Radius = radius, Fill = fill, Stroke = stroke, LineWidth = lineWidth, Alpha = alpha };
 
     public static RenderCommand DrawGradientRect(double x, double y, double width, double height, string fillStart, string fillEnd) =>

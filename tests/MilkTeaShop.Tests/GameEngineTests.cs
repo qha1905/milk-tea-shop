@@ -49,19 +49,19 @@ public class GameEngineTests
         Assert.Equal(GameState.Menu, engine.State);
     }
 
-    private static void DismissTutorial(GameEngine engine)
+    private static void SkipGuidedTutorialIfActive(GameEngine engine)
     {
-        if (engine.State != GameState.Tutorial)
+        if (!engine.Session.GuidedTutorial.IsActive)
         {
             return;
         }
 
-        var closeBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.CloseTutorialButton);
-        engine.Update(0.016, new InputState(closeBox.X + 10, closeBox.Y + 10, true, true, false));
+        var skipBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.SkipGuidedTutorialButton);
+        engine.Update(0.016, new InputState(skipBox.X + 10, skipBox.Y + 10, true, true, false));
     }
 
     [Fact]
-    public void ClickingNewGameButton_ShowsTutorialFirstTime_ThenTransitionsToPlayingWithHud()
+    public void ClickingNewGameButton_EntersPlayingWithGuidedTutorialFirstTime_AndInitializesHud()
     {
         var engine = CreateEngine();
         var menuBatch = engine.Render();
@@ -71,16 +71,9 @@ public class GameEngineTests
 
         engine.Update(0.016, new InputState(clickX, clickY, IsPointerDown: true, JustPressed: true, JustReleased: false));
 
-        Assert.Equal(GameState.Tutorial, engine.State);
-        Assert.False(engine.HasSeenTutorial);
-        var tutorialBatch = engine.Render();
-        Assert.Contains(SoundEvent.Click, tutorialBatch.SoundEvents);
-        Assert.Contains(tutorialBatch.Hitboxes, h => h.Id == HitboxIds.CloseTutorialButton);
-
-        DismissTutorial(engine);
-
         Assert.Equal(GameState.Playing, engine.State);
-        Assert.True(engine.HasSeenTutorial);
+        Assert.True(engine.Session.GuidedTutorial.IsActive);
+        Assert.False(engine.HasSeenTutorial);
         Assert.Equal(1, engine.Session.Day);
         Assert.Equal(90.0, engine.Session.TimeRemaining, precision: 2);
         Assert.Equal(0, engine.Session.Money);
@@ -89,11 +82,16 @@ public class GameEngineTests
 
         var playingBatch = engine.Render();
         Assert.Contains(SoundEvent.Click, playingBatch.SoundEvents);
+        Assert.Contains(playingBatch.Hitboxes, h => h.Id == HitboxIds.SkipGuidedTutorialButton);
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Ngày 1");
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "90s");
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "$0");
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "5/5");
         Assert.Equal(5, playingBatch.Commands.Count(c => c.Kind == RenderCommandKind.Heart));
+
+        SkipGuidedTutorialIfActive(engine);
+        Assert.False(engine.Session.GuidedTutorial.IsActive);
+        Assert.True(engine.HasSeenTutorial);
     }
 
     [Fact]
@@ -116,7 +114,7 @@ public class GameEngineTests
         var engine = CreateEngine();
         var newGameBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.NewGameButton);
         engine.Update(0.016, new InputState(newGameBox.X + 10, newGameBox.Y + 10, true, true, false));
-        DismissTutorial(engine);
+        SkipGuidedTutorialIfActive(engine);
 
         // 15 frames * 0.1s = 1.5s trôi qua -> 88.5s còn lại (HUD hiển thị 89s)
         for (var i = 0; i < 15; i++)

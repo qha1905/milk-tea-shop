@@ -54,6 +54,7 @@ public sealed class GameEngine
 
         if (State == GameState.Tutorial)
         {
+            Session.TutorialVideo.Advance(clampedDelta);
             HandleTutorialInput(input);
             return;
         }
@@ -61,14 +62,19 @@ public sealed class GameEngine
         if (State == GameState.Playing)
         {
             var hitboxes = _renderer.GetPlayingHitboxes(Session);
-            if (HandleServingHudInput(input, hitboxes, out var muteClicked))
+            if (HandleServingHudInput(input, hitboxes, out var hudActionConsumed))
             {
                 return;
             }
 
-            var gameplayInput = muteClicked ? InputState.Empty : input;
-            _servingPhaseSystem.Update(Session, clampedDelta, gameplayInput, hitboxes, _random, _pendingSounds);
-            if (Session.Reputation <= 0)
+            var gameplayInput = hudActionConsumed ? InputState.Empty : input;
+            var guidedCompletedNow = _servingPhaseSystem.Update(Session, clampedDelta, gameplayInput, hitboxes, _random, _pendingSounds);
+            if (guidedCompletedNow)
+            {
+                MarkTutorialCompleted();
+            }
+
+            if (Session.Reputation <= 0 && !Session.GuidedTutorial.IsActive)
             {
                 TransitionToGameOver();
                 return;
@@ -115,9 +121,18 @@ public sealed class GameEngine
         }
     }
 
-    private bool HandleServingHudInput(InputState input, IReadOnlyList<Hitbox> hitboxes, out bool muteClicked)
+    private void MarkTutorialCompleted()
     {
-        muteClicked = false;
+        if (!HasSeenTutorial)
+        {
+            HasSeenTutorial = true;
+            _saveSystem.MarkTutorialSeen(_storage);
+        }
+    }
+
+    private bool HandleServingHudInput(InputState input, IReadOnlyList<Hitbox> hitboxes, out bool hudActionConsumed)
+    {
+        hudActionConsumed = false;
         if (!input.JustPressed)
         {
             return false;
@@ -145,14 +160,23 @@ public sealed class GameEngine
             if (hitbox.Id == HitboxIds.HudTutorialButton)
             {
                 _tutorialReturnState = GameState.Playing;
+                Session.TutorialVideo.SelectScenario(0);
                 EnterServingOverlay(GameState.Tutorial);
+                return true;
+            }
+
+            if (hitbox.Id == HitboxIds.SkipGuidedTutorialButton && Session.GuidedTutorial.IsActive)
+            {
+                Session.GuidedTutorial.Finish();
+                MarkTutorialCompleted();
+                _pendingSounds.Add(SoundEvent.Click);
                 return true;
             }
 
             if (hitbox.Id == HitboxIds.MuteButton)
             {
                 ToggleMute();
-                muteClicked = true;
+                hudActionConsumed = true;
                 return false;
             }
         }
@@ -169,14 +193,34 @@ public sealed class GameEngine
 
         foreach (var hitbox in _renderer.GetTutorialHitboxes())
         {
-            if (hitbox.Id == HitboxIds.CloseTutorialButton && hitbox.Contains(input.PointerX, input.PointerY))
+            if (!hitbox.Contains(input.PointerX, input.PointerY))
             {
-                if (!HasSeenTutorial)
-                {
-                    HasSeenTutorial = true;
-                    _saveSystem.MarkTutorialSeen(_storage);
-                }
+                continue;
+            }
 
+            if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.TutorialScenarioPrefix, out var scenarioIndex))
+            {
+                Session.TutorialVideo.SelectScenario(scenarioIndex);
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.TutorialPlayPauseButton)
+            {
+                Session.TutorialVideo.IsPlaying = !Session.TutorialVideo.IsPlaying;
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.TutorialReplayButton)
+            {
+                Session.TutorialVideo.Replay();
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.CloseTutorialButton)
+            {
                 State = _tutorialReturnState;
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
@@ -366,6 +410,7 @@ public sealed class GameEngine
             if (hitbox.Id == HitboxIds.MenuTutorialButton)
             {
                 _tutorialReturnState = GameState.Menu;
+                Session.TutorialVideo.SelectScenario(0);
                 State = GameState.Tutorial;
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
@@ -378,13 +423,9 @@ public sealed class GameEngine
                 HasValidSave = true;
                 if (!HasSeenTutorial)
                 {
-                    _tutorialReturnState = GameState.Playing;
-                    State = GameState.Tutorial;
+                    _servingPhaseSystem.StartGuidedTutorial(Session);
                 }
-                else
-                {
-                    State = GameState.Playing;
-                }
+                State = GameState.Playing;
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
             }

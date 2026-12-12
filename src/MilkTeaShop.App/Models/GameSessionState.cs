@@ -31,6 +31,8 @@ public sealed class GameSessionState
     public DrinkStationState DrinkStation { get; } = new();
     public SnackStationState SnackStation { get; } = new();
     public ServingInteractionState ServingInteraction { get; } = new();
+    public GuidedTutorialState GuidedTutorial { get; } = new();
+    public TutorialVideoState TutorialVideo { get; } = new();
     public List<FloatingTextState> FloatingTexts { get; } = [];
 
     public bool IsKitchenBusy =>
@@ -104,6 +106,7 @@ public sealed class GameSessionState
         DrinkStation.Reset();
         SnackStation.Reset();
         ServingInteraction.Reset();
+        GuidedTutorial.ResetInactive();
         FloatingTexts.Clear();
     }
 }

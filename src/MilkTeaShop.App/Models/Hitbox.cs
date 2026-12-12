@@ -20,6 +20,9 @@ public static class HitboxIds
     public const string BackToMenuButton = "pause_menu";
     public const string CloseRecipeBookButton = "recipe_book_close";
     public const string CloseTutorialButton = "tutorial_close";
+    public const string TutorialPlayPauseButton = "tutorial_play_pause";
+    public const string TutorialReplayButton = "tutorial_replay";
+    public const string SkipGuidedTutorialButton = "guided_tutorial_skip";
     public const string RetryDayButton = "gameover_retry_day";
     public const string RestartRunButton = "gameover_restart";
 
@@ -30,6 +33,7 @@ public static class HitboxIds
     public const string SnackButtonPrefix = "snack_cook_";
     public const string WarmingTraySlotPrefix = "warming_tray_";
     public const string UpgradeButtonPrefix = "shop_upgrade_";
+    public const string TutorialScenarioPrefix = "tutorial_scenario_";
 
     public static string CustomerSlot(int slotIndex) => $"{CustomerSlotPrefix}{slotIndex}";
     public static string Ingredient(string ingredientId) => $"{IngredientPrefix}{ingredientId}";
@@ -38,6 +42,7 @@ public static class HitboxIds
     public static string SnackButton(string menuItemId) => $"{SnackButtonPrefix}{menuItemId}";
     public static string WarmingTraySlot(int slotIndex) => $"{WarmingTraySlotPrefix}{slotIndex}";
     public static string UpgradeButton(string upgradeId) => $"{UpgradeButtonPrefix}{upgradeId}";
+    public static string TutorialScenario(int index) => $"{TutorialScenarioPrefix}{index}";
 
     /// <summary>
     /// Phân tích chỉ số nguyên ở cuối mã hitbox theo tiền tố cho trước.

@@ -73,12 +73,13 @@ public sealed record RecipeDefinition(
     string ToppingIngredientId);
 
 /// <summary>
-/// Định nghĩa món ăn vặt và thiết bị chế biến tại Snack Station.
+/// Định nghĩa món ăn vặt, thiết bị chế biến và công thức nguyên liệu tại Snack Station.
 /// </summary>
 public sealed record SnackRecipeDefinition(
     string MenuItemId,
     SnackDeviceType Device,
-    double BaseDurationSeconds);
+    double BaseDurationSeconds,
+    string IngredientsSummary);
 
 /// <summary>
 /// Danh mục cố định các nguyên liệu, MenuItem và Recipe trong trò chơi.
@@ -132,9 +133,9 @@ public static class MenuCatalog
 
     public static IReadOnlyList<SnackRecipeDefinition> SnackRecipes { get; } =
     [
-        new(SnackFriedFishBallsId, SnackDeviceType.Fryer, GameConstants.FriedFishBallsDurationSeconds),
-        new(SnackMixedRicePaperId, SnackDeviceType.Mixer, GameConstants.MixedRicePaperDurationSeconds),
-        new(SnackCheeseFriesId, SnackDeviceType.Fryer, GameConstants.CheeseFriesDurationSeconds)
+        new(SnackFriedFishBallsId, SnackDeviceType.Fryer, GameConstants.FriedFishBallsDurationSeconds, "Cá viên + Xiên que + Tương ớt"),
+        new(SnackMixedRicePaperId, SnackDeviceType.Mixer, GameConstants.MixedRicePaperDurationSeconds, "Bánh tráng + Trứng cút + Rau răm + Muối tôm"),
+        new(SnackCheeseFriesId, SnackDeviceType.Fryer, GameConstants.CheeseFriesDurationSeconds, "Khoai tây cắt thanh + Bột phô mai lắc")
     ];
 
     private static readonly Dictionary<string, MenuItemDefinition> MenuItemsById =

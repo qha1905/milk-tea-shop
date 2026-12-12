@@ -58,59 +58,183 @@ public class NewShopExperienceTests
     }
 
     [Fact]
-    public void Tutorial_AutoOpensOnFirstPlay_PersistsSeenFlag_AndCanBeReopenedFromMenuAndHud()
+    public void TutorialVideo_PlaysAnimatedScenariosWithControls_AndCanBeOpenedFromMenuAndHud()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+
+        // Mở Video hướng dẫn từ Menu
+        var menuBatch = engine.Render();
+        Assert.Contains(menuBatch.Hitboxes, h => h.Id == HitboxIds.MenuTutorialButton);
+        ClickHitbox(engine, HitboxIds.MenuTutorialButton);
+        Assert.Equal(GameState.Tutorial, engine.State);
+
+        var videoBatch0 = engine.Render();
+        Assert.Contains(videoBatch0.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Video Minh Họa Từng Tình Huống");
+        Assert.Contains(videoBatch0.Hitboxes, h => h.Id == HitboxIds.TutorialScenario(0));
+        Assert.Contains(videoBatch0.Hitboxes, h => h.Id == HitboxIds.TutorialScenario(1));
+        Assert.Contains(videoBatch0.Hitboxes, h => h.Id == HitboxIds.TutorialScenario(2));
+        Assert.Contains(videoBatch0.Hitboxes, h => h.Id == HitboxIds.TutorialScenario(3));
+        Assert.Contains(videoBatch0.Hitboxes, h => h.Id == HitboxIds.TutorialPlayPauseButton);
+        Assert.Contains(videoBatch0.Hitboxes, h => h.Id == HitboxIds.TutorialReplayButton);
+
+        // Video tự phát tiến trình theo thời gian
+        AdvanceSeconds(engine, 1.8);
+        Assert.True(engine.Session.TutorialVideo.ElapsedSeconds > 1.5);
+
+        // Bấm Dừng -> đóng băng khung hình video
+        ClickHitbox(engine, HitboxIds.TutorialPlayPauseButton);
+        Assert.False(engine.Session.TutorialVideo.IsPlaying);
+        var pausedTime = engine.Session.TutorialVideo.ElapsedSeconds;
+        AdvanceSeconds(engine, 1.0);
+        Assert.Equal(pausedTime, engine.Session.TutorialVideo.ElapsedSeconds, precision: 5);
+
+        // Bấm Xem lại -> quay về 0 và tự phát lại
+        ClickHitbox(engine, HitboxIds.TutorialReplayButton);
+        Assert.True(engine.Session.TutorialVideo.IsPlaying);
+        Assert.True(engine.Session.TutorialVideo.ElapsedSeconds < 0.1);
+
+        // Chuyển lần lượt qua tình huống 2 (Pha trà & Size), 3 (Bếp Ăn Vặt), 4 (Giao món & Tip)
+        ClickHitbox(engine, HitboxIds.TutorialScenario(1));
+        Assert.Equal(1, engine.Session.TutorialVideo.ActiveScenarioIndex);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Pha/Lắc");
+
+        ClickHitbox(engine, HitboxIds.TutorialScenario(2));
+        Assert.Equal(2, engine.Session.TutorialVideo.ActiveScenarioIndex);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bếp Chiên");
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Quầy Trộn");
+
+        ClickHitbox(engine, HitboxIds.TutorialScenario(3));
+        Assert.Equal(3, engine.Session.TutorialVideo.ActiveScenarioIndex);
+        AdvanceSeconds(engine, 3.0);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "+$30 (gồm Tip +25%!)");
+
+        // Đóng -> quay lại Menu
+        ClickHitbox(engine, HitboxIds.CloseTutorialButton);
+        Assert.Equal(GameState.Menu, engine.State);
+
+        // Vào chơi rồi mở lại Video hướng dẫn từ HUD -> đóng băng thời gian chơi rồi quay về Playing
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+        AdvanceSeconds(engine, 2.0);
+        var timeBefore = engine.Session.TimeRemaining;
+        ClickHitbox(engine, HitboxIds.HudTutorialButton);
+        Assert.Equal(GameState.Tutorial, engine.State);
+        AdvanceSeconds(engine, 3.0);
+        Assert.Equal(timeBefore, engine.Session.TimeRemaining, precision: 4);
+
+        ClickHitbox(engine, HitboxIds.CloseTutorialButton);
+        Assert.Equal(GameState.Playing, engine.State);
+    }
+
+    [Fact]
+    public void FirstTimePlay_RunsInteractiveGuidedOnboarding_HighlightsEachActionStepByStep_AndPersistsCompletion()
     {
         var storage = new InMemoryStorageAdapter();
         var engine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
-
-        // Lần đầu: Menu có nút Hướng dẫn chơi và Chơi mới
-        var menuBatch = engine.Render();
-        Assert.Contains(menuBatch.Hitboxes, h => h.Id == HitboxIds.MenuTutorialButton);
         Assert.False(engine.HasSeenTutorial);
 
-        // Mở xem từ Menu -> đóng quay về Menu
-        ClickHitbox(engine, HitboxIds.MenuTutorialButton);
-        Assert.Equal(GameState.Tutorial, engine.State);
-        var menuTutorialBatch = engine.Render();
-        Assert.Contains(menuTutorialBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Hướng Dẫn"));
-        ClickHitbox(engine, HitboxIds.CloseTutorialButton);
-        Assert.Equal(GameState.Menu, engine.State);
+        // Lần đầu bấm Chơi mới -> vào Playing cùng chế độ hướng dẫn tương tác trực tiếp
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+        Assert.Equal(GameState.Playing, engine.State);
+        Assert.True(engine.Session.GuidedTutorial.IsActive);
+        Assert.Equal(GuidedTutorialStep.WaitForCustomer, engine.Session.GuidedTutorial.Step);
+
+        // Thời gian ngày được giữ nguyên 90s trong suốt hướng dẫn
+        AdvanceSeconds(engine, 0.8);
+        Assert.Equal(90.0, engine.Session.TimeRemaining, precision: 2);
+        var guidedCustomer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        Assert.Equal(MenuCatalog.DrinkPearlMilkTeaId, guidedCustomer.Order.Items[0].MenuItemId);
+        Assert.Equal(DrinkSize.Medium, guidedCustomer.Order.Items[0].DrinkSize);
+
+        // Bước 2a: Đánh dấu chọn Trà Đen
+        Assert.Equal(GuidedTutorialStep.SelectBaseIngredient, engine.Session.GuidedTutorial.Step);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn Trà Đen");
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
+
+        // Bước 2b: Đánh dấu chọn Sữa Tươi
+        Assert.Equal(GuidedTutorialStep.SelectMixIngredient, engine.Session.GuidedTutorial.Step);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn Sữa Tươi");
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngFreshMilkId));
+
+        // Bước 2c: Đánh dấu chọn Trân Châu
+        Assert.Equal(GuidedTutorialStep.SelectToppingIngredient, engine.Session.GuidedTutorial.Step);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn Trân Châu");
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngPearlId));
+
+        // Bước 3: Đánh dấu chọn đúng Size M (+$4)
+        Assert.Equal(GuidedTutorialStep.SelectDrinkSize, engine.Session.GuidedTutorial.Step);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn Size M");
+        ClickHitbox(engine, HitboxIds.DrinkSize(DrinkSize.Medium));
+
+        // Bước 4: Đánh dấu bấm Pha/Lắc
+        Assert.Equal(GuidedTutorialStep.StartBrew, engine.Session.GuidedTutorial.Step);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bấm Pha/Lắc");
+        ClickHitbox(engine, HitboxIds.BrewDrinkButton);
+        Assert.Equal(GuidedTutorialStep.WaitForBrew, engine.Session.GuidedTutorial.Step);
+
+        AdvanceSeconds(engine, 2.3);
+
+        // Bước 5: Đánh dấu ly vừa xong trên Quầy ly
+        Assert.Equal(GuidedTutorialStep.SelectReadyDrink, engine.Session.GuidedTutorial.Step);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn ly này");
+        ClickHitbox(engine, HitboxIds.DrinkCounterSlot(0));
+
+        // Bước 6: Đánh dấu Bàn 1 để giao món
+        Assert.Equal(GuidedTutorialStep.DeliverToCustomer, engine.Session.GuidedTutorial.Step);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Giao tới Bàn 1");
+        ClickHitbox(engine, HitboxIds.CustomerSlot(0));
+
+        // Hoàn thành hướng dẫn: nhận tiền Trà sữa Size M ($24) + 25% tip ($6) = $30, lưu cờ đã xem và mở khóa đồng hồ ngày
+        Assert.False(engine.Session.GuidedTutorial.IsActive);
+        Assert.Equal(GuidedTutorialStep.Completed, engine.Session.GuidedTutorial.Step);
         Assert.True(engine.HasSeenTutorial);
+        Assert.Equal("1", storage.Load(GameConstants.TutorialSeenStorageKey));
+        Assert.Equal(30, engine.Session.Money);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Hoàn thành hướng dẫn!");
 
-        // Kiểm tra trường hợp người chơi lần đầu bấm thẳng Chơi mới (storage mới chưa xem)
-        var freshStorage = new InMemoryStorageAdapter();
-        var freshEngine = new GameEngine(new SequenceRandomSource([0.5], [0]), freshStorage);
-        ClickHitbox(freshEngine, HitboxIds.NewGameButton);
-        Assert.Equal(GameState.Tutorial, freshEngine.State);
-        var firstTimeBatch = freshEngine.Render();
-        Assert.Contains(firstTimeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bắt đầu chơi!");
+        AdvanceSeconds(engine, 1.0);
+        Assert.True(engine.Session.TimeRemaining < 89.5);
 
-        // Thời gian đóng băng khi đang đọc hướng dẫn
-        AdvanceSeconds(freshEngine, 3.0);
-        Assert.Equal(90.0, freshEngine.Session.TimeRemaining, precision: 2);
+        // Lần chơi sau trên cùng storage không tự bật lại GuidedTutorial
+        var secondEngine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(secondEngine, HitboxIds.NewGameButton);
+        Assert.False(secondEngine.Session.GuidedTutorial.IsActive);
+    }
 
-        // Đóng hướng dẫn -> vào Playing và lưu cờ đã xem
-        ClickHitbox(freshEngine, HitboxIds.CloseTutorialButton);
-        Assert.Equal(GameState.Playing, freshEngine.State);
-        Assert.True(freshEngine.HasSeenTutorial);
-        Assert.Equal("1", freshStorage.Load(GameConstants.TutorialSeenStorageKey));
+    [Fact]
+    public void RecipeBook_DisplaysDetailedRecipesForEveryUnlockedDrinkAndSnackItem()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
 
-        // Đang chơi vẫn mở lại được Hướng dẫn từ HUD, đóng băng thời gian rồi quay lại Playing
-        AdvanceSeconds(freshEngine, 2.0);
-        var timeBeforeTutorial = freshEngine.Session.TimeRemaining;
-        ClickHitbox(freshEngine, HitboxIds.HudTutorialButton);
-        Assert.Equal(GameState.Tutorial, freshEngine.State);
-        AdvanceSeconds(freshEngine, 4.0);
-        Assert.Equal(timeBeforeTutorial, freshEngine.Session.TimeRemaining, precision: 4);
+        // Ngày 1: Sổ Công Thức hiển thị đủ cả 2 đồ uống mở sẵn lẫn 2 món ăn vặt mở sẵn kèm thành phần & thời gian
+        ClickHitbox(engine, HitboxIds.RecipeBookButton);
+        var day1Book = engine.Render();
 
-        ClickHitbox(freshEngine, HitboxIds.CloseTutorialButton);
-        Assert.Equal(GameState.Playing, freshEngine.State);
+        Assert.Contains(day1Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa trân châu");
+        Assert.Contains(day1Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà đào cam sả");
+        Assert.Contains(day1Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cá viên chiên");
+        Assert.Contains(day1Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Cá viên + Xiên que + Tương ớt"));
+        Assert.Contains(day1Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bánh tráng trộn");
+        Assert.Contains(day1Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Bánh tráng + Trứng cút"));
+        Assert.DoesNotContain(day1Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Khoai tây lắc phô mai");
 
-        // Engine mới đọc cùng storage đã xem hướng dẫn -> bấm Chơi mới vào thẳng Playing
-        var returningEngine = new GameEngine(new SequenceRandomSource([0.5], [0]), freshStorage);
-        Assert.True(returningEngine.HasSeenTutorial);
-        ClickHitbox(returningEngine, HitboxIds.NewGameButton);
-        Assert.Equal(GameState.Playing, returningEngine.State);
+        ClickHitbox(engine, HitboxIds.CloseRecipeBookButton);
+
+        // Mở khóa thêm Khoai tây lắc phô mai trong Shop -> tự động hiển thị công thức trong Sổ Công Thức
+        engine.Session.Money = 200;
+        engine.Session.TimeRemaining = 0.05;
+        AdvanceSeconds(engine, 0.05);
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockCheeseFriesId));
+        ClickHitbox(engine, HitboxIds.NextDayButton);
+
+        ClickHitbox(engine, HitboxIds.RecipeBookButton);
+        var day2Book = engine.Render();
+        Assert.Contains(day2Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Khoai tây lắc phô mai");
+        Assert.Contains(day2Book.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Bột phô mai lắc"));
     }
 
     [Fact]

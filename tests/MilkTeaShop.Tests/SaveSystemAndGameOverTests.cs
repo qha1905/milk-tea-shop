@@ -44,9 +44,9 @@ public class SaveSystemAndGameOverTests
     private static void StartNewGameIntoPlaying(GameEngine engine)
     {
         ClickHitbox(engine, HitboxIds.NewGameButton);
-        if (engine.State == GameState.Tutorial)
+        if (engine.Session.GuidedTutorial.IsActive)
         {
-            ClickHitbox(engine, HitboxIds.CloseTutorialButton);
+            ClickHitbox(engine, HitboxIds.SkipGuidedTutorialButton);
         }
     }
 
@@ -350,14 +350,18 @@ public class SaveSystemAndGameOverTests
             }
         }
 
-        // Menu không save
+        // Menu không save -> mở Video hướng dẫn rồi đóng -> NewGame lần đầu (có GuidedTutorial) -> Bỏ qua -> Playing
         AssertBatchValid(engine.Render());
-
-        // NewGame lần đầu -> Tutorial -> Playing -> Paused -> Menu
-        ClickHitbox(engine, HitboxIds.NewGameButton);
+        ClickHitbox(engine, HitboxIds.MenuTutorialButton);
         Assert.Equal(GameState.Tutorial, engine.State);
         AssertBatchValid(engine.Render());
         ClickHitbox(engine, HitboxIds.CloseTutorialButton);
+
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+        Assert.Equal(GameState.Playing, engine.State);
+        Assert.True(engine.Session.GuidedTutorial.IsActive);
+        AssertBatchValid(engine.Render());
+        ClickHitbox(engine, HitboxIds.SkipGuidedTutorialButton);
         AssertBatchValid(engine.Render());
 
         ClickHitbox(engine, HitboxIds.PauseButton);

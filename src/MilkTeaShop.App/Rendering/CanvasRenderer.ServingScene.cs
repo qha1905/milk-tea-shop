@@ -1,5 +1,6 @@
 using MilkTeaShop.App.Core;
 using MilkTeaShop.App.Models;
+using MilkTeaShop.App.Systems;
 
 namespace MilkTeaShop.App.Rendering;
 
@@ -54,6 +55,7 @@ public sealed partial class CanvasRenderer
         RenderCustomers(ctx);
         RenderDrinkStation(ctx);
         RenderSnackStation(ctx);
+        RenderGuidedTutorialOverlay(ctx);
 
         if (ctx.ShouldDraw)
         {
@@ -794,6 +796,105 @@ public sealed partial class CanvasRenderer
         if (drinkSize is { } s)
         {
             RenderDrinkSizeBadge(ctx, interaction.DragPointerX + 20, interaction.DragPointerY - 18, s, radius: 11);
+        }
+    }
+
+    private static void RenderGuidedTutorialOverlay(RenderContext ctx)
+    {
+        var guided = ctx.Session.GuidedTutorial;
+        if (!guided.IsActive)
+        {
+            return;
+        }
+
+        ctx.AddHitbox(SkipGuidedTutorialHitbox);
+        if (!ctx.ShouldDraw)
+        {
+            return;
+        }
+
+        var (stepBadge, instruction, targetCue) = GuidedTutorialSystem.GetStepPrompt(guided.Step);
+
+        // Thanh hướng dẫn nổi gọn ở cạnh trên khu bàn ghế (không che quầy thu ngân, bảng order hay trạm chế biến)
+        ctx.Draw(RenderCommand.DrawRoundRect(284, 68, 696, 42, 12, "#FFFDF9", "#E07A5F", 2.4));
+        ctx.Draw(RenderCommand.DrawRoundRect(292, 74, 86, 30, 8, "#E07A5F"));
+        ctx.Draw(RenderCommand.DrawText(stepBadge, 335, 89, UiFont("700 12.5px"), "#FFFFFF", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText(instruction, 388, 89, UiFont("700 12.5px"), "#5C3D2E", "left", "middle"));
+
+        var skipHover = ctx.IsHovered(SkipGuidedTutorialHitbox);
+        ctx.Draw(RenderCommand.DrawRoundRect(
+            SkipGuidedTutorialHitbox.X, SkipGuidedTutorialHitbox.Y, SkipGuidedTutorialHitbox.Width, SkipGuidedTutorialHitbox.Height,
+            8, skipHover ? "#F4DDD6" : "#FAF3EA", "#D7BEA8", 1.4));
+        ctx.Draw(RenderCommand.DrawText(
+            "Bỏ qua",
+            SkipGuidedTutorialHitbox.X + SkipGuidedTutorialHitbox.Width / 2,
+            SkipGuidedTutorialHitbox.Y + SkipGuidedTutorialHitbox.Height / 2,
+            UiFont("700 12px"),
+            "#8C3B2E",
+            "center",
+            "middle"));
+
+        // Đánh dấu nhấp nháy + nhãn mũi tên trỏ thẳng vào vùng cần thao tác
+        var pulse = 0.5 + 0.5 * Math.Sin(ctx.Session.ElapsedVisualTime * 8.0);
+        var targetHitboxId = GuidedTutorialSystem.GetHighlightTargetHitboxId(ctx.Session);
+
+        if (targetHitboxId is not null && ctx.Hitboxes is not null)
+        {
+            foreach (var box in ctx.Hitboxes)
+            {
+                if (box.Id != targetHitboxId)
+                {
+                    continue;
+                }
+
+                RenderGuidedSpotlightBox(ctx, box.X, box.Y, box.Width, box.Height, targetCue, pulse);
+                return;
+            }
+        }
+
+        if (guided.Step == GuidedTutorialStep.WaitForCustomer)
+        {
+            RenderGuidedSpotlightBox(ctx, 986, 72, 280, 272, targetCue, pulse);
+        }
+        else if (guided.Step == GuidedTutorialStep.WaitForBrew)
+        {
+            RenderGuidedSpotlightBox(ctx, 206, 654, 216, 24, targetCue, pulse);
+        }
+    }
+
+    private static void RenderGuidedSpotlightBox(
+        RenderContext ctx,
+        double x,
+        double y,
+        double width,
+        double height,
+        string cueLabel,
+        double pulse)
+    {
+        var pad = 3.0 + pulse * 3.0;
+        ctx.Draw(RenderCommand.DrawRoundRect(x - pad, y - pad, width + pad * 2, height + pad * 2, 12, null, "#FF9F1C", 4.0, 0.55 + pulse * 0.4));
+        ctx.Draw(RenderCommand.DrawRoundRect(x - 1.5, y - 1.5, width + 3.0, height + 3.0, 10, null, "#E05A47", 2.4));
+
+        // Thẻ nhắc "Chọn Trà Đen" / "Chọn Size M" / "Giao tới Bàn 1" nhún nhẹ ngay phía trên mục tiêu
+        var tagW = Math.Max(92.0, cueLabel.Length * 7.6 + 20.0);
+        var tagH = 24.0;
+        var tagX = Math.Clamp(x + width / 2 - tagW / 2, 12, GameConstants.LogicalWidth - tagW - 12);
+        var placeBelow = y < 140;
+        var bounce = pulse * 5.0;
+        var tagY = placeBelow ? y + height + 10 + bounce : y - tagH - 12 - bounce;
+
+        ctx.Draw(RenderCommand.DrawRoundRect(tagX, tagY, tagW, tagH, 8, "#E05A47", "#FFF8EE", 1.8));
+        ctx.Draw(RenderCommand.DrawText(cueLabel, tagX + tagW / 2, tagY + tagH / 2, UiFont("700 11.5px"), "#FFFFFF", "center", "middle"));
+
+        // Mũi tên nhỏ chỉ về tâm mục tiêu
+        var arrowX = Math.Clamp(x + width / 2, tagX + 12, tagX + tagW - 12);
+        if (placeBelow)
+        {
+            ctx.Draw(RenderCommand.DrawLine(arrowX, tagY, arrowX, y + height + 3, "#E05A47", 2.6));
+        }
+        else
+        {
+            ctx.Draw(RenderCommand.DrawLine(arrowX, tagY + tagH, arrowX, y - 3, "#E05A47", 2.6));
         }
     }
 }

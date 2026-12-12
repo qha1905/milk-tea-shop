@@ -20,8 +20,9 @@ public sealed partial class CanvasRenderer
     private static readonly Hitbox PauseHitbox = new(HitboxIds.PauseButton, 1128, 12, 128, 40);
     private static readonly Hitbox ResumeHitbox = new(HitboxIds.ResumeButton, 490, 330, 300, 56);
     private static readonly Hitbox BackToMenuHitbox = new(HitboxIds.BackToMenuButton, 490, 404, 300, 56);
-    private static readonly Hitbox CloseRecipeBookHitbox = new(HitboxIds.CloseRecipeBookButton, 520, 574, 240, 50);
-    private static readonly Hitbox CloseTutorialHitbox = new(HitboxIds.CloseTutorialButton, 490, 586, 300, 52);
+    private static readonly Hitbox CloseRecipeBookHitbox = new(HitboxIds.CloseRecipeBookButton, 520, 594, 240, 48);
+    private static readonly Hitbox CloseTutorialHitbox = new(HitboxIds.CloseTutorialButton, 520, 586, 240, 50);
+    private static readonly Hitbox SkipGuidedTutorialHitbox = new(HitboxIds.SkipGuidedTutorialButton, 892, 74, 82, 30);
     private static readonly Hitbox RetryDayHitbox = new(HitboxIds.RetryDayButton, 455, 404, 370, 56);
     private static readonly Hitbox RestartRunHitbox = new(HitboxIds.RestartRunButton, 455, 476, 370, 56);
     private static readonly Hitbox ClearDrinkHitbox = new(HitboxIds.ClearDrinkButton, 206, 608, 98, 38);

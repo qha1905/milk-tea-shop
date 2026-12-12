@@ -261,7 +261,7 @@ public class HudOverlaysAndAudioTests
         var newGameBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.NewGameButton);
         engine.Update(0.016, new InputState(newGameBox.X + 10, newGameBox.Y + 10, true, true, false));
         Assert.Contains(SoundEvent.Click, engine.Render().SoundEvents);
-        ClickHitbox(engine, HitboxIds.CloseTutorialButton);
+        ClickHitbox(engine, HitboxIds.SkipGuidedTutorialButton);
         engine.Render();
 
         // 1. Click & CustomerAngry khi sai công thức
