@@ -1,0 +1,16 @@
+@page "/"
+@using MilkTeaShop.App.Interop
+
+<PageTitle>Quán Trà Sữa &amp; Ăn Vặt</PageTitle>
+
+<canvas id="gameCanvas" class="game-canvas" aria-label="Quán Trà Sữa &amp; Ăn Vặt"></canvas>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && OperatingSystem.IsBrowser())
+        {
+            await GameInterop.InitializeAsync("gameCanvas");
+        }
+    }
+}
