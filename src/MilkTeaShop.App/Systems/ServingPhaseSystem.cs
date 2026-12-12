@@ -29,11 +29,16 @@ public sealed class ServingPhaseSystem
             return;
         }
 
-        session.TimeRemaining = Math.Max(0, session.TimeRemaining - deltaTime);
-        _customerSystem.Update(session, deltaTime, random, pendingSounds);
-        _drinkStationSystem.Update(session, deltaTime, pendingSounds);
-        _snackStationSystem.Update(session, deltaTime, pendingSounds);
-        _interactionSystem.UpdateEffects(session, deltaTime);
+        var stepDelta = Math.Min(deltaTime, session.TimeRemaining);
+        session.TimeRemaining = Math.Max(0, session.TimeRemaining - stepDelta);
+        if (session.TimeRemaining <= 1e-9)
+        {
+            session.TimeRemaining = 0;
+        }
+        _customerSystem.Update(session, stepDelta, random, pendingSounds);
+        _drinkStationSystem.Update(session, stepDelta, pendingSounds);
+        _snackStationSystem.Update(session, stepDelta, pendingSounds);
+        _interactionSystem.UpdateEffects(session, stepDelta);
     }
 
     private void HandleInput(

@@ -13,6 +13,7 @@ public sealed class GameEngine
     private readonly IStorageAdapter _storage;
     private readonly CanvasRenderer _renderer;
     private readonly ServingPhaseSystem _servingPhaseSystem;
+    private readonly ShopPhaseSystem _shopPhaseSystem;
     private readonly List<SoundEvent> _pendingSounds = new();
     private InputState _lastInput = InputState.Empty;
 
@@ -22,6 +23,7 @@ public sealed class GameEngine
         _storage = storage ?? throw new ArgumentNullException(nameof(storage));
         _renderer = new CanvasRenderer();
         _servingPhaseSystem = new ServingPhaseSystem();
+        _shopPhaseSystem = new ShopPhaseSystem();
     }
 
     public GameState State { get; private set; } = GameState.Menu;
@@ -42,7 +44,31 @@ public sealed class GameEngine
         {
             var hitboxes = _renderer.GetPlayingHitboxes(Session);
             _servingPhaseSystem.Update(Session, clampedDelta, input, hitboxes, _random, _pendingSounds);
+            if (Session.TimeRemaining <= 0)
+            {
+                TransitionToShop();
+            }
+            return;
         }
+
+        if (State == GameState.Shop)
+        {
+            var hitboxes = _renderer.GetShopHitboxes();
+            if (_shopPhaseSystem.Update(Session, input, hitboxes, _pendingSounds))
+            {
+                State = GameState.Playing;
+            }
+        }
+    }
+
+    private void TransitionToShop()
+    {
+        Session.TimeRemaining = 0;
+        Session.ServingInteraction.Reset();
+        Session.DrinkStation.SelectedCounterSlot = null;
+        Session.SnackStation.SelectedTraySlot = null;
+        State = GameState.Shop;
+        _pendingSounds.Add(SoundEvent.DayComplete);
     }
 
     private void HandleMenuInput(InputState input)

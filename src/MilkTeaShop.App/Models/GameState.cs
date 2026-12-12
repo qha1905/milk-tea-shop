@@ -6,5 +6,6 @@ namespace MilkTeaShop.App.Models;
 public enum GameState
 {
     Menu,
-    Playing
+    Playing,
+    Shop
 }

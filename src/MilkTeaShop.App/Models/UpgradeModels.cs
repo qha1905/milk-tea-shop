@@ -1,0 +1,109 @@
+namespace MilkTeaShop.App.Models;
+
+/// <summary>
+/// Định nghĩa một UpgradeItem có thể mua trong Shop Phase.
+/// </summary>
+public sealed record UpgradeDefinition(
+    string Id,
+    string Name,
+    string EffectDescription,
+    IReadOnlyList<int> LevelPrices,
+    string AccentColor,
+    string? UnlockMenuItemId = null)
+{
+    public int MaxLevel => LevelPrices.Count;
+    public bool IsMenuUnlock => UnlockMenuItemId is not null;
+}
+
+/// <summary>
+/// Danh mục cố định 5 UpgradeItem trong Shop Phase.
+/// </summary>
+public static class UpgradeCatalog
+{
+    public const string DrinkSpeedId = "drink_speed";
+    public const string SnackSpeedId = "snack_speed";
+    public const string PatienceId = "patience";
+    public const string UnlockMatchaId = "unlock_matcha_kem_cheese";
+    public const string UnlockCheeseFriesId = "unlock_khoai_tay_lac_pho_mai";
+
+    public static IReadOnlyList<UpgradeDefinition> AllUpgrades { get; } =
+    [
+        new(
+            DrinkSpeedId,
+            "Máy Lắc Trà Cao Cấp",
+            "Giảm 15%/cấp thời gian pha đồ uống",
+            [60, 110, 180],
+            "#D9A066"),
+        new(
+            SnackSpeedId,
+            "Bếp Chiên & Trộn Siêu Tốc",
+            "Giảm 15%/cấp thời gian chế biến ăn vặt",
+            [60, 110, 180],
+            "#F4B942"),
+        new(
+            PatienceId,
+            "Quạt Mát & Nhạc Lo-fi",
+            "Tăng +20%/cấp thời gian Patience khách",
+            [70, 130, 200],
+            "#6C9BCF"),
+        new(
+            UnlockMatchaId,
+            "Mở khóa: Matcha Kem Cheese",
+            "Mở món $32 + Matcha & Kem Cheese",
+            [100],
+            "#68B66D",
+            MenuCatalog.DrinkMatchaCheeseId),
+        new(
+            UnlockCheeseFriesId,
+            "Mở khóa: Khoai Tây Lắc Phô Mai",
+            "Mở món $30 trên Bếp Chiên (3.2s)",
+            [100],
+            "#F5B700",
+            MenuCatalog.SnackCheeseFriesId)
+    ];
+
+    private static readonly Dictionary<string, UpgradeDefinition> UpgradesById =
+        AllUpgrades.ToDictionary(u => u.Id, StringComparer.Ordinal);
+
+    public static UpgradeDefinition? FindUpgrade(string id) =>
+        UpgradesById.TryGetValue(id, out var upgrade) ? upgrade : null;
+
+    public static int GetCurrentLevel(GameSessionState session, UpgradeDefinition upgrade) =>
+        upgrade.Id switch
+        {
+            DrinkSpeedId => session.DrinkSpeedUpgradeLevel,
+            SnackSpeedId => session.SnackSpeedUpgradeLevel,
+            PatienceId => session.PatienceUpgradeLevel,
+            _ when upgrade.UnlockMenuItemId is not null =>
+                session.UnlockedMenuItemIds.Contains(upgrade.UnlockMenuItemId) ? 1 : 0,
+            _ => 0
+        };
+
+    public static int? GetNextPrice(GameSessionState session, UpgradeDefinition upgrade)
+    {
+        var level = GetCurrentLevel(session, upgrade);
+        return level < upgrade.MaxLevel ? upgrade.LevelPrices[level] : null;
+    }
+
+    public static void ApplyUpgrade(GameSessionState session, UpgradeDefinition upgrade)
+    {
+        switch (upgrade.Id)
+        {
+            case DrinkSpeedId:
+                session.DrinkSpeedUpgradeLevel++;
+                break;
+            case SnackSpeedId:
+                session.SnackSpeedUpgradeLevel++;
+                break;
+            case PatienceId:
+                session.PatienceUpgradeLevel++;
+                break;
+            default:
+                if (upgrade.UnlockMenuItemId is not null)
+                {
+                    session.UnlockedMenuItemIds.Add(upgrade.UnlockMenuItemId);
+                }
+                break;
+        }
+    }
+}

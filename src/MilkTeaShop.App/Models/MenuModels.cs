@@ -77,44 +77,54 @@ public static class MenuCatalog
 {
     public const string DrinkPearlMilkTeaId = "tra_sua_tran_chau";
     public const string DrinkPeachTeaId = "tra_dao_cam_sa";
+    public const string DrinkMatchaCheeseId = "matcha_kem_cheese";
     public const string SnackFriedFishBallsId = "ca_vien_chien";
     public const string SnackMixedRicePaperId = "banh_trang_tron";
+    public const string SnackCheeseFriesId = "khoai_tay_lac_pho_mai";
 
     public const string IngBlackTeaId = "tra_den";
     public const string IngPeachTeaId = "tra_dao";
+    public const string IngMatchaId = "matcha";
     public const string IngFreshMilkId = "sua_tuoi";
     public const string IngLemongrassOrangeId = "cam_sa";
     public const string IngPearlId = "tran_chau";
     public const string IngPeachSliceId = "dao_mieng";
+    public const string IngCreamCheeseId = "kem_cheese";
 
     public static IReadOnlyList<IngredientDefinition> AllIngredients { get; } =
     [
         new(IngBlackTeaId, "Trà Đen", IngredientGroup.Base, "#B86B35", "#7C3F19"),
         new(IngPeachTeaId, "Trà Đào", IngredientGroup.Base, "#E88B5A", "#C45B2C"),
+        new(IngMatchaId, "Matcha", IngredientGroup.Base, "#68B66D", "#3E7B43"),
         new(IngFreshMilkId, "Sữa Tươi", IngredientGroup.Mix, "#FFF8EE", "#E6D5BF"),
         new(IngLemongrassOrangeId, "Cam Sả", IngredientGroup.Mix, "#F4B942", "#D98E1F"),
         new(IngPearlId, "Trân Châu", IngredientGroup.Topping, "#4A2C2A", "#2C1817"),
-        new(IngPeachSliceId, "Đào Miếng", IngredientGroup.Topping, "#FF9E64", "#E06D3B")
+        new(IngPeachSliceId, "Đào Miếng", IngredientGroup.Topping, "#FF9E64", "#E06D3B"),
+        new(IngCreamCheeseId, "Kem Cheese", IngredientGroup.Topping, "#FFF3C4", "#E3C16F")
     ];
 
     public static IReadOnlyList<MenuItemDefinition> AllMenuItems { get; } =
     [
         new(DrinkPearlMilkTeaId, "Trà sữa trân châu", 20, MenuItemCategory.Drink, true, "#D9A066", "#FFF8EE", "#4A2C2A"),
         new(DrinkPeachTeaId, "Trà đào cam sả", 22, MenuItemCategory.Drink, true, "#F2994A", "#FDE2B8", "#E06D3B"),
+        new(DrinkMatchaCheeseId, "Matcha Kem Cheese", 32, MenuItemCategory.Drink, false, "#68B66D", "#FFF8EE", "#3E7B43"),
         new(SnackFriedFishBallsId, "Cá viên chiên", 18, MenuItemCategory.Snack, true, "#F4B942", "#FFE5A3", "#D9534F"),
-        new(SnackMixedRicePaperId, "Bánh tráng trộn", 20, MenuItemCategory.Snack, true, "#E67E22", "#FFF0D6", "#5D9C59")
+        new(SnackMixedRicePaperId, "Bánh tráng trộn", 20, MenuItemCategory.Snack, true, "#E67E22", "#FFF0D6", "#5D9C59"),
+        new(SnackCheeseFriesId, "Khoai tây lắc phô mai", 30, MenuItemCategory.Snack, false, "#F5B700", "#FFF3C4", "#D9534F")
     ];
 
     public static IReadOnlyList<RecipeDefinition> DrinkRecipes { get; } =
     [
         new(DrinkPearlMilkTeaId, IngBlackTeaId, IngFreshMilkId, IngPearlId),
-        new(DrinkPeachTeaId, IngPeachTeaId, IngLemongrassOrangeId, IngPeachSliceId)
+        new(DrinkPeachTeaId, IngPeachTeaId, IngLemongrassOrangeId, IngPeachSliceId),
+        new(DrinkMatchaCheeseId, IngMatchaId, IngFreshMilkId, IngCreamCheeseId)
     ];
 
     public static IReadOnlyList<SnackRecipeDefinition> SnackRecipes { get; } =
     [
         new(SnackFriedFishBallsId, SnackDeviceType.Fryer, GameConstants.FriedFishBallsDurationSeconds),
-        new(SnackMixedRicePaperId, SnackDeviceType.Mixer, GameConstants.MixedRicePaperDurationSeconds)
+        new(SnackMixedRicePaperId, SnackDeviceType.Mixer, GameConstants.MixedRicePaperDurationSeconds),
+        new(SnackCheeseFriesId, SnackDeviceType.Fryer, GameConstants.CheeseFriesDurationSeconds)
     ];
 
     private static readonly Dictionary<string, MenuItemDefinition> MenuItemsById =
