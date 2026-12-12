@@ -25,4 +25,6 @@ public static class GameConstants
     public const double CheeseFriesDurationSeconds = 3.2;
     public const double TipThresholdRatio = 0.60;
     public const double TipRate = 0.25;
+
+    public const string SaveStorageKey = "milk-tea-shop-save-v1";
 }

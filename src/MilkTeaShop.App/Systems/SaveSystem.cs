@@ -1,0 +1,181 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using MilkTeaShop.App.Core;
+using MilkTeaShop.App.Models;
+
+namespace MilkTeaShop.App.Systems;
+
+/// <summary>
+/// Quản lý tuần tự hóa, kiểm tra tính hợp lệ và đọc/ghi SaveData qua IStorageAdapter.
+/// </summary>
+public sealed class SaveSystem
+{
+    public SaveData CreateFromSession(GameSessionState session) =>
+        new()
+        {
+            Day = session.Day,
+            Money = session.Money,
+            Reputation = Math.Clamp(session.Reputation, 1, GameConstants.MaxReputation),
+            DrinkSpeedUpgradeLevel = session.DrinkSpeedUpgradeLevel,
+            SnackSpeedUpgradeLevel = session.SnackSpeedUpgradeLevel,
+            PatienceUpgradeLevel = session.PatienceUpgradeLevel,
+            UnlockedMenuItemIds = session.UnlockedMenuItemIds.OrderBy(id => id, StringComparer.Ordinal).ToList(),
+            IsMuted = session.IsMuted
+        };
+
+    public void Save(IStorageAdapter storage, GameSessionState session)
+    {
+        var data = CreateFromSession(session);
+        SaveData(storage, data);
+    }
+
+    public void SaveData(IStorageAdapter storage, SaveData data)
+    {
+        var json = JsonSerializer.Serialize(data, SaveDataJsonContext.Default.SaveData);
+        storage.Save(GameConstants.SaveStorageKey, json);
+    }
+
+    public SaveData? Load(IStorageAdapter storage)
+    {
+        var raw = storage.Load(GameConstants.SaveStorageKey);
+        return TryDeserialize(raw, out var data) ? data : null;
+    }
+
+    public void UpdateMuted(IStorageAdapter storage, bool isMuted)
+    {
+        var existing = Load(storage);
+        if (existing is null)
+        {
+            return;
+        }
+
+        SaveData(storage, existing with { IsMuted = isMuted });
+    }
+
+    public void Clear(IStorageAdapter storage) =>
+        storage.Remove(GameConstants.SaveStorageKey);
+
+    public bool TryDeserialize(string? json, out SaveData? saveData)
+    {
+        saveData = null;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return false;
+        }
+
+        SaveData? parsed;
+        try
+        {
+            parsed = JsonSerializer.Deserialize(json, SaveDataJsonContext.Default.SaveData);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
+
+        if (!IsValid(parsed))
+        {
+            return false;
+        }
+
+        saveData = parsed;
+        return true;
+    }
+
+    public void ApplyToSession(SaveData data, GameSessionState session)
+    {
+        session.Day = data.Day;
+        session.Money = data.Money;
+        session.MaxReputation = GameConstants.MaxReputation;
+        session.Reputation = data.Reputation;
+        session.DrinkSpeedUpgradeLevel = data.DrinkSpeedUpgradeLevel;
+        session.SnackSpeedUpgradeLevel = data.SnackSpeedUpgradeLevel;
+        session.PatienceUpgradeLevel = data.PatienceUpgradeLevel;
+        session.IsMuted = data.IsMuted;
+
+        session.UnlockedMenuItemIds.Clear();
+        foreach (var item in MenuCatalog.AllMenuItems)
+        {
+            if (item.UnlockedByDefault)
+            {
+                session.UnlockedMenuItemIds.Add(item.Id);
+            }
+        }
+
+        foreach (var id in data.UnlockedMenuItemIds)
+        {
+            if (MenuCatalog.ContainsMenuItem(id))
+            {
+                session.UnlockedMenuItemIds.Add(id);
+            }
+        }
+
+        session.ResetForDay();
+    }
+
+    private static bool IsValid(SaveData? data)
+    {
+        if (data is null)
+        {
+            return false;
+        }
+
+        if (data.Day < GameConstants.InitialDay || data.Money < 0)
+        {
+            return false;
+        }
+
+        if (data.Reputation < 1 || data.Reputation > GameConstants.MaxReputation)
+        {
+            return false;
+        }
+
+        if (!IsValidUpgradeLevel(UpgradeCatalog.DrinkSpeedId, data.DrinkSpeedUpgradeLevel)
+            || !IsValidUpgradeLevel(UpgradeCatalog.SnackSpeedId, data.SnackSpeedUpgradeLevel)
+            || !IsValidUpgradeLevel(UpgradeCatalog.PatienceId, data.PatienceUpgradeLevel))
+        {
+            return false;
+        }
+
+        if (data.UnlockedMenuItemIds is null || data.UnlockedMenuItemIds.Count == 0)
+        {
+            return false;
+        }
+
+        var unlockedSet = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in data.UnlockedMenuItemIds)
+        {
+            if (string.IsNullOrEmpty(id) || !MenuCatalog.ContainsMenuItem(id))
+            {
+                return false;
+            }
+            unlockedSet.Add(id);
+        }
+
+        foreach (var item in MenuCatalog.AllMenuItems)
+        {
+            if (item.UnlockedByDefault && !unlockedSet.Contains(item.Id))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsValidUpgradeLevel(string upgradeId, int level)
+    {
+        var upgrade = UpgradeCatalog.FindUpgrade(upgradeId);
+        return upgrade is not null && level >= 0 && level <= upgrade.MaxLevel;
+    }
+}
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(SaveData))]
+internal sealed partial class SaveDataJsonContext : JsonSerializerContext;

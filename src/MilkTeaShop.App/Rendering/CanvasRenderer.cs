@@ -8,6 +8,8 @@ namespace MilkTeaShop.App.Rendering;
 /// </summary>
 public sealed class CanvasRenderer
 {
+    private static readonly Hitbox ContinueHitbox = new(HitboxIds.ContinueButton, 345, 455, 280, 68);
+    private static readonly Hitbox NewGameWithContinueHitbox = new(HitboxIds.NewGameButton, 655, 455, 280, 68);
     private static readonly Hitbox NewGameHitbox = new(HitboxIds.NewGameButton, 500, 455, 280, 68);
     private static readonly Hitbox NextDayHitbox = new(HitboxIds.NextDayButton, 898, 620, 350, 64);
     private static readonly Hitbox RecipeBookHitbox = new(HitboxIds.RecipeBookButton, 828, 12, 156, 40);
@@ -16,12 +18,17 @@ public sealed class CanvasRenderer
     private static readonly Hitbox ResumeHitbox = new(HitboxIds.ResumeButton, 490, 330, 300, 56);
     private static readonly Hitbox BackToMenuHitbox = new(HitboxIds.BackToMenuButton, 490, 404, 300, 56);
     private static readonly Hitbox CloseRecipeBookHitbox = new(HitboxIds.CloseRecipeBookButton, 520, 574, 240, 50);
+    private static readonly Hitbox RetryDayHitbox = new(HitboxIds.RetryDayButton, 455, 404, 370, 56);
+    private static readonly Hitbox RestartRunHitbox = new(HitboxIds.RestartRunButton, 455, 476, 370, 56);
 
-    public IReadOnlyList<Hitbox> GetMenuHitboxes() => [NewGameHitbox];
+    public IReadOnlyList<Hitbox> GetMenuHitboxes(bool hasValidSave = false) =>
+        hasValidSave ? [ContinueHitbox, NewGameWithContinueHitbox] : [NewGameHitbox];
 
     public IReadOnlyList<Hitbox> GetPausedHitboxes() => [ResumeHitbox, BackToMenuHitbox];
 
     public IReadOnlyList<Hitbox> GetRecipeBookHitboxes() => [CloseRecipeBookHitbox];
+
+    public IReadOnlyList<Hitbox> GetGameOverHitboxes() => [RetryDayHitbox, RestartRunHitbox];
 
     public IReadOnlyList<Hitbox> GetShopHitboxes()
     {
@@ -55,14 +62,15 @@ public sealed class CanvasRenderer
         GameState state,
         GameSessionState session,
         InputState input,
-        IReadOnlyList<SoundEvent> soundEvents)
+        IReadOnlyList<SoundEvent> soundEvents,
+        bool hasValidSave = false)
     {
         var commands = new List<RenderCommand>();
         var hitboxes = new List<Hitbox>();
 
         if (state == GameState.Menu)
         {
-            RenderMenu(commands, hitboxes, input);
+            RenderMenu(commands, hitboxes, input, hasValidSave);
         }
         else if (state == GameState.Playing)
         {
@@ -81,6 +89,11 @@ public sealed class CanvasRenderer
         else if (state == GameState.Shop)
         {
             RenderShop(commands, hitboxes, session, input);
+        }
+        else if (state == GameState.GameOver)
+        {
+            RenderPlaying(commands, new List<Hitbox>(), session, InputState.Empty);
+            RenderGameOverOverlay(commands, hitboxes, session, input);
         }
 
         return new RenderBatch(commands, hitboxes, soundEvents);
@@ -952,6 +965,54 @@ public sealed class CanvasRenderer
         RenderModalActionButton(commands, hitboxes, input, BackToMenuHitbox, "Về Menu", "#FAF3EA", "#F2E2D0", "#C8A98E", "#5C3D2E");
     }
 
+    private static void RenderGameOverOverlay(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input)
+    {
+        commands.Add(RenderCommand.DrawRect(0, 0, GameConstants.LogicalWidth, GameConstants.LogicalHeight, "#2D1E16", alpha: 0.62));
+        commands.Add(RenderCommand.DrawRoundRect(360, 154, 560, 412, 24, "#FFFDF9", "#DEC3A8", 3));
+        commands.Add(RenderCommand.DrawRoundRect(360, 154, 560, 74, 24, "#FBE4DF", "#E5B4AA", 2));
+        commands.Add(RenderCommand.DrawText(
+            "Hết Uy Tín! (Game Over)",
+            640,
+            191,
+            "700 28px 'Segoe UI', 'Nunito', sans-serif",
+            "#A83B2E",
+            "center",
+            "middle"));
+        commands.Add(RenderCommand.DrawText(
+            $"Quán tạm đóng cửa tại Ngày {session.Day} vì Reputation chạm 0 Tim",
+            640,
+            258,
+            "600 16px 'Segoe UI', 'Nunito', sans-serif",
+            "#7A523E",
+            "center",
+            "middle"));
+
+        commands.Add(RenderCommand.DrawRoundRect(410, 290, 460, 82, 14, "#FAF3EA", "#E5C6A8", 1.5));
+        commands.Add(RenderCommand.DrawText(
+            $"Tiền hiện có: ${session.Money}  •  Phục vụ: {session.CustomersServed}  •  Bỏ đi: {session.CustomersLost}",
+            640,
+            320,
+            "600 15px 'Segoe UI', 'Nunito', sans-serif",
+            "#5C3D2E",
+            "center",
+            "middle"));
+        commands.Add(RenderCommand.DrawText(
+            "Chọn thử lại ngày hiện tại từ bản lưu đầu ngày hoặc chơi lại từ đầu",
+            640,
+            348,
+            "500 13.5px 'Segoe UI', 'Nunito', sans-serif",
+            "#8C6249",
+            "center",
+            "middle"));
+
+        RenderModalActionButton(commands, hitboxes, input, RetryDayHitbox, "Thử lại ngày hiện tại", "#7BC47F", "#68B66D", "#4D8B52", "#FFFFFF");
+        RenderModalActionButton(commands, hitboxes, input, RestartRunHitbox, "Chơi lại từ đầu", "#E07A5F", "#C8644B", "#A84E37", "#FFFFFF");
+    }
+
     private static void RenderRecipeBookOverlay(
         List<RenderCommand> commands,
         List<Hitbox> hitboxes,
@@ -1306,7 +1367,7 @@ public sealed class CanvasRenderer
             "#8C7B6E");
     }
 
-    private static void RenderMenu(List<RenderCommand> commands, List<Hitbox> hitboxes, InputState input)
+    private static void RenderMenu(List<RenderCommand> commands, List<Hitbox> hitboxes, InputState input, bool hasValidSave)
     {
         // Nền Flat/Cozy ấm áp
         commands.Add(RenderCommand.DrawGradientRect(0, 0, GameConstants.LogicalWidth, GameConstants.LogicalHeight, "#FFF6E9", "#F7DFC2"));
@@ -1337,25 +1398,42 @@ public sealed class CanvasRenderer
             "center",
             "middle"));
 
-        // Nút Chơi mới với phản hồi hover
-        var isHovered = NewGameHitbox.Contains(input.PointerX, input.PointerY);
-        var buttonFill = isHovered ? "#68B66D" : "#7BC47F";
-        var buttonY = isHovered && input.IsPointerDown ? NewGameHitbox.Y + 2 : NewGameHitbox.Y;
+        if (hasValidSave)
+        {
+            RenderMenuActionButton(commands, hitboxes, input, ContinueHitbox, "Tiếp tục", "#7BC47F", "#68B66D", "#4D8B52");
+            RenderMenuActionButton(commands, hitboxes, input, NewGameWithContinueHitbox, "Chơi mới", "#E07A5F", "#C8644B", "#A84E37");
+            return;
+        }
 
-        commands.Add(RenderCommand.DrawRoundRect(
-            NewGameHitbox.X, buttonY + 5, NewGameHitbox.Width, NewGameHitbox.Height, 18, "#4D8B52"));
-        commands.Add(RenderCommand.DrawRoundRect(
-            NewGameHitbox.X, buttonY, NewGameHitbox.Width, NewGameHitbox.Height, 18, buttonFill, "#4D8B52", 2));
+        RenderMenuActionButton(commands, hitboxes, input, NewGameHitbox, "Chơi mới", "#7BC47F", "#68B66D", "#4D8B52");
+    }
+
+    private static void RenderMenuActionButton(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        InputState input,
+        Hitbox box,
+        string label,
+        string normalFill,
+        string hoverFill,
+        string strokeColor)
+    {
+        var isHovered = box.Contains(input.PointerX, input.PointerY);
+        var buttonFill = isHovered ? hoverFill : normalFill;
+        var buttonY = isHovered && input.IsPointerDown ? box.Y + 2 : box.Y;
+
+        commands.Add(RenderCommand.DrawRoundRect(box.X, buttonY + 5, box.Width, box.Height, 18, strokeColor));
+        commands.Add(RenderCommand.DrawRoundRect(box.X, buttonY, box.Width, box.Height, 18, buttonFill, strokeColor, 2));
         commands.Add(RenderCommand.DrawText(
-            "Chơi mới",
-            NewGameHitbox.X + NewGameHitbox.Width / 2,
-            buttonY + NewGameHitbox.Height / 2,
+            label,
+            box.X + box.Width / 2,
+            buttonY + box.Height / 2,
             "700 26px 'Segoe UI', 'Nunito', sans-serif",
             "#FFFFFF",
             "center",
             "middle"));
 
-        hitboxes.Add(NewGameHitbox);
+        hitboxes.Add(box);
     }
 
     private static void RenderAwning(

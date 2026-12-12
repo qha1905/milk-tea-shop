@@ -22,6 +22,11 @@ public sealed class ServingPhaseSystem
         List<SoundEvent> pendingSounds)
     {
         HandleInput(session, input, hitboxes, pendingSounds);
+        if (session.Reputation <= 0)
+        {
+            session.Reputation = 0;
+            return;
+        }
 
         if (session.TimeRemaining <= 0)
         {
