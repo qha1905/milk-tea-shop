@@ -23,12 +23,6 @@ public sealed class DrinkStationState
     public int DrinkCounterCount => DrinkCounterSlots.Count(s => s is not null);
 
     public int? SelectedCounterSlot { get; set; }
-    public int? PressedCounterSlot { get; set; }
-    public bool IsDragging { get; set; }
-    public double DragStartX { get; set; }
-    public double DragStartY { get; set; }
-    public double DragPointerX { get; set; }
-    public double DragPointerY { get; set; }
 
     public double BrewProgress =>
         IsBrewing && BrewDuration > 0 ? Math.Clamp(BrewElapsed / BrewDuration, 0, 1) : 0;
@@ -50,13 +44,6 @@ public sealed class DrinkStationState
         BrewElapsed = 0;
         BrewDuration = 0;
         Array.Clear(DrinkCounterSlots);
-        ClearInteractionState();
-    }
-
-    public void ClearInteractionState()
-    {
         SelectedCounterSlot = null;
-        PressedCounterSlot = null;
-        IsDragging = false;
     }
 }

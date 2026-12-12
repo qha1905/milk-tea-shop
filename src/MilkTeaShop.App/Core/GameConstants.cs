@@ -19,6 +19,9 @@ public static class GameConstants
 
     public const double DrinkBrewDurationSeconds = 2.2;
     public const int MaxDrinkCounterCapacity = 2;
+    public const int MaxWarmingTrayCapacity = 3;
+    public const double FriedFishBallsDurationSeconds = 3.0;
+    public const double MixedRicePaperDurationSeconds = 2.5;
     public const double TipThresholdRatio = 0.60;
     public const double TipRate = 0.25;
 }

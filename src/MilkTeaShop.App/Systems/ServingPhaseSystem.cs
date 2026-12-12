@@ -10,6 +10,7 @@ public sealed class ServingPhaseSystem
 {
     private readonly CustomerSystem _customerSystem = new();
     private readonly DrinkStationSystem _drinkStationSystem = new();
+    private readonly SnackStationSystem _snackStationSystem = new();
     private readonly ServingInteractionSystem _interactionSystem = new();
 
     public void Update(
@@ -31,6 +32,7 @@ public sealed class ServingPhaseSystem
         session.TimeRemaining = Math.Max(0, session.TimeRemaining - deltaTime);
         _customerSystem.Update(session, deltaTime, random, pendingSounds);
         _drinkStationSystem.Update(session, deltaTime, pendingSounds);
+        _snackStationSystem.Update(session, deltaTime, pendingSounds);
         _interactionSystem.UpdateEffects(session, deltaTime);
     }
 
@@ -73,6 +75,13 @@ public sealed class ServingPhaseSystem
             if (hitbox.Id == HitboxIds.BrewDrinkButton)
             {
                 _drinkStationSystem.TryStartBrew(session, pendingSounds);
+                return;
+            }
+
+            if (hitbox.Id.StartsWith("snack_cook_", StringComparison.Ordinal))
+            {
+                var menuItemId = hitbox.Id["snack_cook_".Length..];
+                _snackStationSystem.TryStartCooking(session, menuItemId, pendingSounds);
                 return;
             }
         }

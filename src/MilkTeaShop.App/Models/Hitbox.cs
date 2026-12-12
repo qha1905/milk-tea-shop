@@ -13,6 +13,8 @@ public static class HitboxIds
     public static string CustomerSlot(int slotIndex) => $"customer_slot_{slotIndex}";
     public static string Ingredient(string ingredientId) => $"ingredient_{ingredientId}";
     public static string DrinkCounterSlot(int slotIndex) => $"drink_counter_{slotIndex}";
+    public static string SnackButton(string menuItemId) => $"snack_cook_{menuItemId}";
+    public static string WarmingTraySlot(int slotIndex) => $"warming_tray_{slotIndex}";
 }
 
 /// <summary>

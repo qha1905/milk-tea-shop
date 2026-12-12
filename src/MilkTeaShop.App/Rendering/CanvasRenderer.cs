@@ -17,6 +17,7 @@ public sealed class CanvasRenderer
         var hitboxes = new List<Hitbox>();
         CollectCustomerHitboxes(hitboxes, session);
         CollectDrinkStationHitboxes(hitboxes, session);
+        CollectSnackStationHitboxes(hitboxes, session);
         return hitboxes;
     }
 
@@ -81,6 +82,9 @@ public sealed class CanvasRenderer
         // Khu vực Drink Station & Drink Counter
         RenderDrinkStation(commands, hitboxes, session, input);
 
+        // Khu vực Snack Station & Warming Tray
+        RenderSnackStation(commands, hitboxes, session, input);
+
         // Hiệu ứng chữ bay (FloatingText)
         RenderFloatingTexts(commands, session);
 
@@ -109,6 +113,20 @@ public sealed class CanvasRenderer
         return new Hitbox(HitboxIds.DrinkCounterSlot(slotIndex), x, 466, 84, 108);
     }
 
+    private static Hitbox GetSnackButtonHitbox(SnackDeviceType device, int index, string menuItemId)
+    {
+        var y = device == SnackDeviceType.Fryer ? 474.0 : 598.0;
+        var x = 682.0 + index * 136.0;
+        var width = device == SnackDeviceType.Fryer ? 130.0 : 164.0;
+        return new Hitbox(HitboxIds.SnackButton(menuItemId), x, y, width, 48);
+    }
+
+    private static Hitbox GetWarmingTraySlotHitbox(int slotIndex)
+    {
+        var x = 974.0 + slotIndex * 90.0;
+        return new Hitbox(HitboxIds.WarmingTraySlot(slotIndex), x, 466, 80, 128);
+    }
+
     private static void CollectDrinkStationHitboxes(List<Hitbox> hitboxes, GameSessionState session)
     {
         IngredientGroup[] groups = [IngredientGroup.Base, IngredientGroup.Mix, IngredientGroup.Topping];
@@ -134,6 +152,27 @@ public sealed class CanvasRenderer
         }
     }
 
+    private static void CollectSnackStationHitboxes(List<Hitbox> hitboxes, GameSessionState session)
+    {
+        SnackDeviceType[] devices = [SnackDeviceType.Fryer, SnackDeviceType.Mixer];
+        foreach (var device in devices)
+        {
+            var snacks = MenuCatalog.GetUnlockedSnacksForDevice(device, session.UnlockedMenuItemIds);
+            for (var i = 0; i < snacks.Count; i++)
+            {
+                hitboxes.Add(GetSnackButtonHitbox(device, i, snacks[i].MenuItemId));
+            }
+        }
+
+        for (var i = 0; i < GameConstants.MaxWarmingTrayCapacity; i++)
+        {
+            if (session.SnackStation.WarmingTraySlots[i] is not null)
+            {
+                hitboxes.Add(GetWarmingTraySlotHitbox(i));
+            }
+        }
+    }
+
     private static Hitbox GetIngredientHitbox(string ingredientId, int col, int row)
     {
         var x = 44.0 + col * 128.0;
@@ -151,8 +190,8 @@ public sealed class CanvasRenderer
         RenderIngredientColumns(commands, hitboxes, session, input, station);
         RenderMixingCupPreview(commands, 44, 594, 152, 82, station);
         RenderBrewControls(commands, hitboxes, input, station);
-        RenderDrinkCounterSlots(commands, hitboxes, station);
-        RenderTrashBin(commands, hitboxes, input, station);
+        RenderDrinkCounterSlots(commands, hitboxes, session);
+        RenderTrashBin(commands, hitboxes, input, session.ServingInteraction);
     }
 
     private static void RenderIngredientColumns(
@@ -234,45 +273,63 @@ public sealed class CanvasRenderer
     private static void RenderDrinkCounterSlots(
         List<RenderCommand> commands,
         List<Hitbox> hitboxes,
-        DrinkStationState station)
+        GameSessionState session)
     {
+        var station = session.DrinkStation;
         commands.Add(RenderCommand.DrawText($"Quầy ly ({station.DrinkCounterCount}/{GameConstants.MaxDrinkCounterCapacity})", 526, 448, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
         for (var i = 0; i < GameConstants.MaxDrinkCounterCapacity; i++)
         {
+            var slotRef = new ServingSlotRef(ServingTrayKind.DrinkCounter, i);
             var slotBox = GetDrinkCounterSlotHitbox(i);
-            var itemId = station.DrinkCounterSlots[i];
-            var isSelected = station.SelectedCounterSlot == i;
-            var isDragged = station.IsDragging && station.PressedCounterSlot == i;
-
-            var slotFill = isSelected ? "#FDE2B8" : "#FAF3EA";
-            var slotStroke = isSelected ? "#E07A5F" : "#D7BEA8";
-            commands.Add(RenderCommand.DrawRoundRect(slotBox.X, slotBox.Y, slotBox.Width, slotBox.Height, 12, slotFill, slotStroke, isSelected ? 2.5 : 1.5));
-
-            if (itemId is not null)
+            if (RenderTraySlotFrame(commands, hitboxes, session, slotRef, slotBox, out var menu, out var isDragged))
             {
-                hitboxes.Add(slotBox);
-                var menu = MenuCatalog.GetMenuItem(itemId);
                 if (!isDragged)
                 {
-                    RenderMiniDrinkIcon(commands, slotBox.X + slotBox.Width / 2, slotBox.Y + 46, menu, 1.1);
+                    RenderMiniMenuItemIcon(commands, slotBox.X + slotBox.Width / 2, slotBox.Y + 46, menu!, 1.1);
                 }
-                commands.Add(RenderCommand.DrawText(menu.Category == MenuItemCategory.Drink ? $"${menu.Price}" : menu.Name, slotBox.X + slotBox.Width / 2, slotBox.Y + 90, "700 12px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "center", "middle"));
-            }
-            else
-            {
-                commands.Add(RenderCommand.DrawText("Trống", slotBox.X + slotBox.Width / 2, slotBox.Y + slotBox.Height / 2, "500 12px 'Segoe UI', 'Nunito', sans-serif", "#B99E86", "center", "middle"));
+                commands.Add(RenderCommand.DrawText($"${menu!.Price}", slotBox.X + slotBox.Width / 2, slotBox.Y + 90, "700 12px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "center", "middle"));
             }
         }
+    }
+
+    private static bool RenderTraySlotFrame(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        ServingSlotRef slotRef,
+        Hitbox slotBox,
+        out MenuItemDefinition? menu,
+        out bool isDragged)
+    {
+        var interaction = session.ServingInteraction;
+        var itemId = session.GetTraySlots(slotRef.Kind)[slotRef.SlotIndex];
+        var isSelected = interaction.SelectedSlot == slotRef;
+        isDragged = interaction.IsDragging && interaction.PressedSlot == slotRef;
+
+        var slotFill = isSelected ? "#FDE2B8" : "#FAF3EA";
+        var slotStroke = isSelected ? "#E07A5F" : "#D7BEA8";
+        commands.Add(RenderCommand.DrawRoundRect(slotBox.X, slotBox.Y, slotBox.Width, slotBox.Height, 12, slotFill, slotStroke, isSelected ? 2.5 : 1.5));
+
+        if (itemId is null)
+        {
+            menu = null;
+            commands.Add(RenderCommand.DrawText("Trống", slotBox.X + slotBox.Width / 2, slotBox.Y + slotBox.Height / 2, "500 12px 'Segoe UI', 'Nunito', sans-serif", "#B99E86", "center", "middle"));
+            return false;
+        }
+
+        hitboxes.Add(slotBox);
+        menu = MenuCatalog.GetMenuItem(itemId);
+        return true;
     }
 
     private static void RenderTrashBin(
         List<RenderCommand> commands,
         List<Hitbox> hitboxes,
         InputState input,
-        DrinkStationState station)
+        ServingInteractionState interaction)
     {
         var trashHover = TrashHitbox.Contains(input.PointerX, input.PointerY);
-        var trashActive = station.SelectedCounterSlot is not null || station.IsDragging;
+        var trashActive = interaction.SelectedSlot is not null || interaction.IsDragging;
         var trashFill = trashHover && trashActive ? "#FADBD8" : "#F9EFEA";
         var trashStroke = trashHover && trashActive ? "#E05A47" : "#C8A98E";
         commands.Add(RenderCommand.DrawRoundRect(TrashHitbox.X, TrashHitbox.Y, TrashHitbox.Width, TrashHitbox.Height, 12, trashFill, trashStroke, trashHover ? 2.2 : 1.5));
@@ -282,6 +339,108 @@ public sealed class CanvasRenderer
         commands.Add(RenderCommand.DrawLine(TrashHitbox.X + 40, TrashHitbox.Y + 32, TrashHitbox.X + 40, TrashHitbox.Y + 52, "#FFF8EE", 1.5));
         commands.Add(RenderCommand.DrawText("Thùng rác", TrashHitbox.X + 112, TrashHitbox.Y + 41, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#8C3B2E", "center", "middle"));
         hitboxes.Add(TrashHitbox);
+    }
+
+    private static void RenderSnackStation(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input)
+    {
+        var station = session.SnackStation;
+        RenderSnackDevice(commands, hitboxes, session, input, station, SnackDeviceType.Fryer, "Bếp Chiên", "Đang chiên...", 442, "#F4B942");
+        RenderSnackDevice(commands, hitboxes, session, input, station, SnackDeviceType.Mixer, "Quầy Trộn", "Đang trộn...", 566, "#7BC47F");
+        RenderWarmingTraySlots(commands, hitboxes, session);
+    }
+
+    private static void RenderSnackDevice(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input,
+        SnackStationState station,
+        SnackDeviceType deviceType,
+        string title,
+        string cookingLabel,
+        double boxY,
+        string progressFill)
+    {
+        var device = station.GetDevice(deviceType);
+        commands.Add(RenderCommand.DrawRoundRect(670, boxY, 288, 112, 12, "#FAF3EA", "#DEC3A8", 1.5));
+        commands.Add(RenderCommand.DrawText(title, 684, boxY + 16, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
+
+        var snacks = MenuCatalog.GetUnlockedSnacksForDevice(deviceType, session.UnlockedMenuItemIds);
+        var disabled = device.IsCooking || station.IsTrayCapacityBlocked;
+
+        for (var i = 0; i < snacks.Count; i++)
+        {
+            var menu = MenuCatalog.GetMenuItem(snacks[i].MenuItemId);
+            var box = GetSnackButtonHitbox(deviceType, i, menu.Id);
+            hitboxes.Add(box);
+
+            var hovered = !disabled && box.Contains(input.PointerX, input.PointerY);
+            var fill = disabled ? "#E8DFD5" : hovered ? "#FDE2B8" : "#FFF8EE";
+            var stroke = disabled ? "#B9A99A" : "#D98E1F";
+            commands.Add(RenderCommand.DrawRoundRect(box.X, box.Y, box.Width, box.Height, 10, fill, stroke, 1.8));
+            RenderMiniSnackIcon(commands, box.X + 22, box.Y + box.Height / 2 + 2, menu, 0.58);
+            commands.Add(RenderCommand.DrawText(menu.Name, box.X + 44, box.Y + 17, "700 11px 'Segoe UI', 'Nunito', sans-serif", disabled ? "#8C7B6E" : "#5C3D2E", "left", "middle"));
+            commands.Add(RenderCommand.DrawText($"${menu.Price}", box.X + 44, box.Y + 34, "700 11px 'Segoe UI', 'Nunito', sans-serif", disabled ? "#9B8B7E" : "#4D8B52", "left", "middle"));
+        }
+
+        var barX = 682.0;
+        var barY = boxY + 86;
+        var barW = 264.0;
+        commands.Add(RenderCommand.DrawRoundRect(barX, barY, barW, 18, 8, "#EFE4D8", "#C8A98E", 1.5));
+
+        if (device.IsCooking)
+        {
+            var fillW = Math.Max(0, (barW - 4) * device.Progress);
+            if (fillW > 1)
+            {
+                commands.Add(RenderCommand.DrawRoundRect(barX + 2, barY + 2, fillW, 14, 6, progressFill));
+            }
+            commands.Add(RenderCommand.DrawText(cookingLabel, barX + barW / 2, barY + 9, "700 11px 'Segoe UI', 'Nunito', sans-serif", "#3E271D", "center", "middle"));
+        }
+        else
+        {
+            var idleLabel = station.IsTrayCapacityBlocked ? "Đầy khay (3/3)" : "Sẵn sàng";
+            commands.Add(RenderCommand.DrawText(idleLabel, barX + barW / 2, barY + 9, "600 11px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
+        }
+    }
+
+    private static void RenderWarmingTraySlots(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session)
+    {
+        var station = session.SnackStation;
+        commands.Add(RenderCommand.DrawText(
+            $"Khay Giữ Nóng ({station.WarmingTrayCount}/{GameConstants.MaxWarmingTrayCapacity})",
+            1104, 448, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
+
+        for (var i = 0; i < GameConstants.MaxWarmingTrayCapacity; i++)
+        {
+            var slotRef = new ServingSlotRef(ServingTrayKind.WarmingTray, i);
+            var slotBox = GetWarmingTraySlotHitbox(i);
+            if (RenderTraySlotFrame(commands, hitboxes, session, slotRef, slotBox, out var menu, out var isDragged))
+            {
+                if (!isDragged)
+                {
+                    RenderMiniMenuItemIcon(commands, slotBox.X + slotBox.Width / 2, slotBox.Y + 46, menu!, 1.0);
+                }
+                var shortLabel = menu!.Id == MenuCatalog.SnackFriedFishBallsId ? "Cá viên" : "Bánh tráng";
+                commands.Add(RenderCommand.DrawText(shortLabel, slotBox.X + slotBox.Width / 2, slotBox.Y + 86, "700 11px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "center", "middle"));
+                commands.Add(RenderCommand.DrawText($"${menu.Price}", slotBox.X + slotBox.Width / 2, slotBox.Y + 106, "700 12px 'Segoe UI', 'Nunito', sans-serif", "#4D8B52", "center", "middle"));
+            }
+        }
+
+        commands.Add(RenderCommand.DrawRoundRect(974, 608, 260, 70, 12, "#FAF3EA", "#DEC3A8", 1.5));
+        commands.Add(RenderCommand.DrawText(
+            $"Đang nấu + Khay: {station.WarmingTrayCount + station.ActiveCookingCount}/{GameConstants.MaxWarmingTrayCapacity}",
+            1104, 632, "700 13px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "center", "middle"));
+        commands.Add(RenderCommand.DrawText(
+            "Không cháy khét • Chọn để giao",
+            1104, 656, "500 11px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
     }
 
     private static void RenderFloatingTexts(List<RenderCommand> commands, GameSessionState session)
@@ -302,21 +461,21 @@ public sealed class CanvasRenderer
 
     private static void RenderDraggedItem(List<RenderCommand> commands, GameSessionState session)
     {
-        var station = session.DrinkStation;
-        if (!station.IsDragging || station.PressedCounterSlot is not { } slot)
+        var interaction = session.ServingInteraction;
+        if (!interaction.IsDragging || interaction.PressedSlot is not { } slot)
         {
             return;
         }
 
-        var itemId = station.DrinkCounterSlots[slot];
+        var itemId = session.GetTraySlots(slot.Kind)[slot.SlotIndex];
         if (itemId is null)
         {
             return;
         }
 
         var menu = MenuCatalog.GetMenuItem(itemId);
-        commands.Add(RenderCommand.DrawCircle(station.DragPointerX, station.DragPointerY, 30, "#FFFDF9", "#E07A5F", 2, 0.9));
-        RenderMiniDrinkIcon(commands, station.DragPointerX, station.DragPointerY + 4, menu, 1.15);
+        commands.Add(RenderCommand.DrawCircle(interaction.DragPointerX, interaction.DragPointerY, 30, "#FFFDF9", "#E07A5F", 2, 0.9));
+        RenderMiniMenuItemIcon(commands, interaction.DragPointerX, interaction.DragPointerY + 4, menu, 1.15);
     }
 
     private static void RenderMixingCupPreview(
@@ -442,7 +601,7 @@ public sealed class CanvasRenderer
             var itemCx = count == 1 ? cx : bx + 42 + i * 72;
             var itemCy = cy - 2;
 
-            RenderMiniDrinkIcon(commands, itemCx, itemCy, menu, 0.62);
+            RenderMiniMenuItemIcon(commands, itemCx, itemCy, menu, 0.62);
 
             if (item.IsCompleted)
             {
@@ -451,6 +610,23 @@ public sealed class CanvasRenderer
                 commands.Add(RenderCommand.DrawLine(itemCx + 11, itemCy - 12, itemCx + 14, itemCy - 9, "#FFFFFF", 2.2));
                 commands.Add(RenderCommand.DrawLine(itemCx + 14, itemCy - 9, itemCx + 19, itemCy - 15, "#FFFFFF", 2.2));
             }
+        }
+    }
+
+    private static void RenderMiniMenuItemIcon(
+        List<RenderCommand> commands,
+        double cx,
+        double cy,
+        MenuItemDefinition menu,
+        double scale)
+    {
+        if (menu.Category == MenuItemCategory.Drink)
+        {
+            RenderMiniDrinkIcon(commands, cx, cy, menu, scale);
+        }
+        else
+        {
+            RenderMiniSnackIcon(commands, cx, cy, menu, scale);
         }
     }
 
@@ -475,6 +651,43 @@ public sealed class CanvasRenderer
             cx - cupW / 2 - 2 * scale, cy - cupH / 2,
             cupW + 4 * scale, 9 * scale, 4 * scale,
             menu.SecondaryColor, "#5C3D2E", 1.5));
+    }
+
+    private static void RenderMiniSnackIcon(
+        List<RenderCommand> commands,
+        double cx,
+        double cy,
+        MenuItemDefinition menu,
+        double scale)
+    {
+        // Đĩa/tô lót món ăn vặt
+        commands.Add(RenderCommand.DrawRoundRect(
+            cx - 19 * scale, cy + 2 * scale,
+            38 * scale, 16 * scale, 7 * scale,
+            menu.SecondaryColor, "#5C3D2E", 1.6));
+
+        if (menu.Id == MenuCatalog.SnackFriedFishBallsId)
+        {
+            // Que xiên & 3 viên cá viên chiên vàng ươm + tương ớt
+            commands.Add(RenderCommand.DrawLine(
+                cx - 14 * scale, cy - 16 * scale,
+                cx + 14 * scale, cy + 4 * scale,
+                "#8C5A3C", Math.Max(1.5, 2.5 * scale)));
+            commands.Add(RenderCommand.DrawCircle(cx - 8 * scale, cy - 8 * scale, 7 * scale, menu.PrimaryColor, "#8C5A3C", 1.5));
+            commands.Add(RenderCommand.DrawCircle(cx + 1 * scale, cy - 2 * scale, 7 * scale, menu.PrimaryColor, "#8C5A3C", 1.5));
+            commands.Add(RenderCommand.DrawCircle(cx + 9 * scale, cy - 11 * scale, 6.5 * scale, menu.PrimaryColor, "#8C5A3C", 1.5));
+            commands.Add(RenderCommand.DrawCircle(cx - 9 * scale, cy + 8 * scale, 3.5 * scale, menu.AccentColor));
+            return;
+        }
+
+        // Bánh tráng trộn: tô trộn với sợi bánh tráng, rau răm & trứng cút/sa tế
+        commands.Add(RenderCommand.DrawRoundRect(
+            cx - 15 * scale, cy - 12 * scale,
+            30 * scale, 16 * scale, 6 * scale,
+            menu.PrimaryColor, "#8C5A3C", 1.4));
+        commands.Add(RenderCommand.DrawCircle(cx - 7 * scale, cy - 5 * scale, 4.2 * scale, menu.AccentColor));
+        commands.Add(RenderCommand.DrawCircle(cx + 7 * scale, cy - 6 * scale, 4 * scale, "#FFFDF9", "#D7BEA8", 1));
+        commands.Add(RenderCommand.DrawCircle(cx + 1 * scale, cy - 9 * scale, 3.5 * scale, "#D9534F"));
     }
 
     private static void RenderPatienceBar(

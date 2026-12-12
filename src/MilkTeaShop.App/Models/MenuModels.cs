@@ -1,3 +1,5 @@
+using MilkTeaShop.App.Core;
+
 namespace MilkTeaShop.App.Models;
 
 /// <summary>
@@ -17,6 +19,15 @@ public enum MenuItemCategory
 {
     Drink,
     Snack
+}
+
+/// <summary>
+/// Thiết bị chế biến tại Snack Station.
+/// </summary>
+public enum SnackDeviceType
+{
+    Fryer,
+    Mixer
 }
 
 /// <summary>
@@ -52,12 +63,22 @@ public sealed record RecipeDefinition(
     string ToppingIngredientId);
 
 /// <summary>
+/// Định nghĩa món ăn vặt và thiết bị chế biến tại Snack Station.
+/// </summary>
+public sealed record SnackRecipeDefinition(
+    string MenuItemId,
+    SnackDeviceType Device,
+    double BaseDurationSeconds);
+
+/// <summary>
 /// Danh mục cố định các nguyên liệu, MenuItem và Recipe trong trò chơi.
 /// </summary>
 public static class MenuCatalog
 {
     public const string DrinkPearlMilkTeaId = "tra_sua_tran_chau";
     public const string DrinkPeachTeaId = "tra_dao_cam_sa";
+    public const string SnackFriedFishBallsId = "ca_vien_chien";
+    public const string SnackMixedRicePaperId = "banh_trang_tron";
 
     public const string IngBlackTeaId = "tra_den";
     public const string IngPeachTeaId = "tra_dao";
@@ -79,13 +100,21 @@ public static class MenuCatalog
     public static IReadOnlyList<MenuItemDefinition> AllMenuItems { get; } =
     [
         new(DrinkPearlMilkTeaId, "Trà sữa trân châu", 20, MenuItemCategory.Drink, true, "#D9A066", "#FFF8EE", "#4A2C2A"),
-        new(DrinkPeachTeaId, "Trà đào cam sả", 22, MenuItemCategory.Drink, true, "#F2994A", "#FDE2B8", "#E06D3B")
+        new(DrinkPeachTeaId, "Trà đào cam sả", 22, MenuItemCategory.Drink, true, "#F2994A", "#FDE2B8", "#E06D3B"),
+        new(SnackFriedFishBallsId, "Cá viên chiên", 18, MenuItemCategory.Snack, true, "#F4B942", "#FFE5A3", "#D9534F"),
+        new(SnackMixedRicePaperId, "Bánh tráng trộn", 20, MenuItemCategory.Snack, true, "#E67E22", "#FFF0D6", "#5D9C59")
     ];
 
     public static IReadOnlyList<RecipeDefinition> DrinkRecipes { get; } =
     [
         new(DrinkPearlMilkTeaId, IngBlackTeaId, IngFreshMilkId, IngPearlId),
         new(DrinkPeachTeaId, IngPeachTeaId, IngLemongrassOrangeId, IngPeachSliceId)
+    ];
+
+    public static IReadOnlyList<SnackRecipeDefinition> SnackRecipes { get; } =
+    [
+        new(SnackFriedFishBallsId, SnackDeviceType.Fryer, GameConstants.FriedFishBallsDurationSeconds),
+        new(SnackMixedRicePaperId, SnackDeviceType.Mixer, GameConstants.MixedRicePaperDurationSeconds)
     ];
 
     private static readonly Dictionary<string, MenuItemDefinition> MenuItemsById =
@@ -98,10 +127,25 @@ public static class MenuCatalog
 
     public static IngredientDefinition GetIngredient(string id) => IngredientsById[id];
 
+    public static IReadOnlyList<MenuItemDefinition> GetUnlockedMenuItems(IReadOnlySet<string> unlockedIds) =>
+        AllMenuItems
+            .Where(m => unlockedIds.Contains(m.Id))
+            .ToList();
+
     public static IReadOnlyList<MenuItemDefinition> GetUnlockedDrinks(IReadOnlySet<string> unlockedIds) =>
         AllMenuItems
             .Where(m => m.Category == MenuItemCategory.Drink && unlockedIds.Contains(m.Id))
             .ToList();
+
+    public static IReadOnlyList<SnackRecipeDefinition> GetUnlockedSnacksForDevice(
+        SnackDeviceType device,
+        IReadOnlySet<string> unlockedIds) =>
+        SnackRecipes
+            .Where(r => r.Device == device && unlockedIds.Contains(r.MenuItemId))
+            .ToList();
+
+    public static SnackRecipeDefinition? FindSnackRecipe(string menuItemId) =>
+        SnackRecipes.FirstOrDefault(r => r.MenuItemId == menuItemId);
 
     public static IReadOnlyList<IngredientDefinition> GetIngredientsForGroup(
         IngredientGroup group,

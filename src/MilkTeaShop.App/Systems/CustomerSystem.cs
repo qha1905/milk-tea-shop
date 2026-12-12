@@ -87,13 +87,13 @@ public sealed class CustomerSystem
 
     private static CustomerState CreateCustomer(GameSessionState session, int slotIndex, IRandomSource random)
     {
-        var unlockedDrinks = MenuCatalog.GetUnlockedDrinks(session.UnlockedMenuItemIds);
+        var unlockedItems = MenuCatalog.GetUnlockedMenuItems(session.UnlockedMenuItemIds);
         var itemCount = random.NextDouble() < GetTwoItemOrderChance(session.Day) ? 2 : 1;
 
         var items = new List<OrderItemState>(itemCount);
         for (var i = 0; i < itemCount; i++)
         {
-            var chosen = unlockedDrinks[random.NextInt(0, unlockedDrinks.Count)];
+            var chosen = unlockedItems[random.NextInt(0, unlockedItems.Count)];
             items.Add(new OrderItemState(chosen.Id));
         }
 

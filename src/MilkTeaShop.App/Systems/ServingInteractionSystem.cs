@@ -4,7 +4,7 @@ using MilkTeaShop.App.Models;
 namespace MilkTeaShop.App.Systems;
 
 /// <summary>
-/// Quản lý tương tác chọn/kéo-thả món từ Drink Counter tới Customer hoặc Thùng rác, và hiệu ứng FloatingText.
+/// Quản lý tương tác chọn/kéo-thả món dùng chung cho Drink Counter và Warming Tray tới Customer hoặc Thùng rác, và hiệu ứng FloatingText.
 /// </summary>
 public sealed class ServingInteractionSystem
 {
@@ -30,28 +30,28 @@ public sealed class ServingInteractionSystem
         IReadOnlyList<Hitbox> hitboxes,
         List<SoundEvent> pendingSounds)
     {
-        var station = session.DrinkStation;
+        var interaction = session.ServingInteraction;
 
         if (input.JustPressed)
         {
-            return HandlePointerDown(session, station, input, hitboxes, pendingSounds);
+            return HandlePointerDown(session, interaction, input, hitboxes, pendingSounds);
         }
 
-        if (input.IsPointerDown && station.PressedCounterSlot is not null)
+        if (input.IsPointerDown && interaction.PressedSlot is not null)
         {
-            station.DragPointerX = input.PointerX;
-            station.DragPointerY = input.PointerY;
-            var dx = input.PointerX - station.DragStartX;
-            var dy = input.PointerY - station.DragStartY;
+            interaction.DragPointerX = input.PointerX;
+            interaction.DragPointerY = input.PointerY;
+            var dx = input.PointerX - interaction.DragStartX;
+            var dy = input.PointerY - interaction.DragStartY;
             if (dx * dx + dy * dy >= DragThresholdPixels * DragThresholdPixels)
             {
-                station.IsDragging = true;
+                interaction.IsDragging = true;
             }
         }
 
-        if (input.JustReleased && station.PressedCounterSlot is { } pressedSlot)
+        if (input.JustReleased && interaction.PressedSlot is { } pressedSlot)
         {
-            HandlePointerRelease(session, station, pressedSlot, input, hitboxes, pendingSounds);
+            HandlePointerRelease(session, interaction, pressedSlot, input, hitboxes, pendingSounds);
         }
 
         return false;
@@ -59,7 +59,7 @@ public sealed class ServingInteractionSystem
 
     private static bool HandlePointerDown(
         GameSessionState session,
-        DrinkStationState station,
+        ServingInteractionState interaction,
         InputState input,
         IReadOnlyList<Hitbox> hitboxes,
         List<SoundEvent> pendingSounds)
@@ -67,43 +67,43 @@ public sealed class ServingInteractionSystem
         var hit = FindHitboxAt(hitboxes, input.PointerX, input.PointerY);
         if (hit is null)
         {
-            station.SelectedCounterSlot = null;
+            SetSelection(session, null);
             return false;
         }
 
         var hitbox = hit.Value;
 
-        if (TryParseSlotIndex(hitbox.Id, "drink_counter_", out var counterSlot)
-            && station.DrinkCounterSlots[counterSlot] is not null)
+        if (TryParseTrayHitbox(hitbox.Id, out var traySlot)
+            && GetSlotItem(session, traySlot) is not null)
         {
-            station.SelectedCounterSlot = counterSlot;
-            station.PressedCounterSlot = counterSlot;
-            station.IsDragging = false;
-            station.DragStartX = input.PointerX;
-            station.DragStartY = input.PointerY;
-            station.DragPointerX = input.PointerX;
-            station.DragPointerY = input.PointerY;
+            SetSelection(session, traySlot);
+            interaction.PressedSlot = traySlot;
+            interaction.IsDragging = false;
+            interaction.DragStartX = input.PointerX;
+            interaction.DragStartY = input.PointerY;
+            interaction.DragPointerX = input.PointerX;
+            interaction.DragPointerY = input.PointerY;
             pendingSounds.Add(SoundEvent.Click);
             return true;
         }
 
-        if (station.SelectedCounterSlot is { } selectedSlot)
+        if (interaction.SelectedSlot is { } selectedSlot)
         {
             if (TryParseSlotIndex(hitbox.Id, "customer_slot_", out var customerSlot))
             {
-                DeliverDrinkToCustomer(session, selectedSlot, customerSlot, hitbox, pendingSounds);
-                station.ClearInteractionState();
+                DeliverItemToCustomer(session, selectedSlot, customerSlot, hitbox, pendingSounds);
+                ClearInteractionState(session);
                 return true;
             }
 
             if (hitbox.Id == HitboxIds.TrashButton)
             {
-                DiscardDrink(station, selectedSlot, pendingSounds);
-                station.ClearInteractionState();
+                DiscardItem(session, selectedSlot, pendingSounds);
+                ClearInteractionState(session);
                 return true;
             }
 
-            station.SelectedCounterSlot = null;
+            SetSelection(session, null);
         }
 
         return false;
@@ -111,68 +111,68 @@ public sealed class ServingInteractionSystem
 
     private static void HandlePointerRelease(
         GameSessionState session,
-        DrinkStationState station,
-        int pressedSlot,
+        ServingInteractionState interaction,
+        ServingSlotRef pressedSlot,
         InputState input,
         IReadOnlyList<Hitbox> hitboxes,
         List<SoundEvent> pendingSounds)
     {
-        var dx = input.PointerX - station.DragStartX;
-        var dy = input.PointerY - station.DragStartY;
+        var dx = input.PointerX - interaction.DragStartX;
+        var dy = input.PointerY - interaction.DragStartY;
         var movedFar = dx * dx + dy * dy >= DragThresholdPixels * DragThresholdPixels;
 
-        if (station.IsDragging || movedFar)
+        if (interaction.IsDragging || movedFar)
         {
             var hit = FindHitboxAt(hitboxes, input.PointerX, input.PointerY);
             if (hit is { } hitbox)
             {
                 if (TryParseSlotIndex(hitbox.Id, "customer_slot_", out var customerSlot))
                 {
-                    DeliverDrinkToCustomer(session, pressedSlot, customerSlot, hitbox, pendingSounds);
+                    DeliverItemToCustomer(session, pressedSlot, customerSlot, hitbox, pendingSounds);
                 }
                 else if (hitbox.Id == HitboxIds.TrashButton)
                 {
-                    DiscardDrink(station, pressedSlot, pendingSounds);
+                    DiscardItem(session, pressedSlot, pendingSounds);
                 }
             }
 
-            station.ClearInteractionState();
+            ClearInteractionState(session);
             return;
         }
 
-        station.PressedCounterSlot = null;
-        station.IsDragging = false;
+        interaction.PressedSlot = null;
+        interaction.IsDragging = false;
     }
 
-    private static void DiscardDrink(
-        DrinkStationState station,
-        int counterSlot,
+    private static void DiscardItem(
+        GameSessionState session,
+        ServingSlotRef slot,
         List<SoundEvent> pendingSounds)
     {
-        if (station.DrinkCounterSlots[counterSlot] is null)
+        if (GetSlotItem(session, slot) is null)
         {
             return;
         }
 
-        station.DrinkCounterSlots[counterSlot] = null;
+        ClearSlotItem(session, slot);
         pendingSounds.Add(SoundEvent.Click);
     }
 
-    private static void DeliverDrinkToCustomer(
+    private static void DeliverItemToCustomer(
         GameSessionState session,
-        int counterSlot,
+        ServingSlotRef slot,
         int customerSlot,
         Hitbox customerHitbox,
         List<SoundEvent> pendingSounds)
     {
-        var menuItemId = session.DrinkStation.DrinkCounterSlots[counterSlot];
+        var menuItemId = GetSlotItem(session, slot);
         var customer = session.CustomerSlots[customerSlot];
         if (menuItemId is null || customer is null)
         {
             return;
         }
 
-        session.DrinkStation.DrinkCounterSlots[counterSlot] = null;
+        ClearSlotItem(session, slot);
 
         var matchingItem = customer.Order.Items.FirstOrDefault(i => i.MenuItemId == menuItemId && !i.IsCompleted);
         var centerX = customerHitbox.X + customerHitbox.Width / 2;
@@ -223,6 +223,26 @@ public sealed class ServingInteractionSystem
         pendingSounds.Add(SoundEvent.ServeSuccess);
     }
 
+    private static void SetSelection(GameSessionState session, ServingSlotRef? slot)
+    {
+        session.ServingInteraction.SelectedSlot = slot;
+        session.DrinkStation.SelectedCounterSlot = slot is { Kind: ServingTrayKind.DrinkCounter } d ? d.SlotIndex : null;
+        session.SnackStation.SelectedTraySlot = slot is { Kind: ServingTrayKind.WarmingTray } w ? w.SlotIndex : null;
+    }
+
+    private static void ClearInteractionState(GameSessionState session)
+    {
+        session.ServingInteraction.Reset();
+        session.DrinkStation.SelectedCounterSlot = null;
+        session.SnackStation.SelectedTraySlot = null;
+    }
+
+    private static string? GetSlotItem(GameSessionState session, ServingSlotRef slot) =>
+        session.GetTraySlots(slot.Kind)[slot.SlotIndex];
+
+    private static void ClearSlotItem(GameSessionState session, ServingSlotRef slot) =>
+        session.GetTraySlots(slot.Kind)[slot.SlotIndex] = null;
+
     private static Hitbox? FindHitboxAt(IReadOnlyList<Hitbox> hitboxes, double x, double y)
     {
         for (var i = 0; i < hitboxes.Count; i++)
@@ -234,6 +254,24 @@ public sealed class ServingInteractionSystem
         }
 
         return null;
+    }
+
+    private static bool TryParseTrayHitbox(string hitboxId, out ServingSlotRef slotRef)
+    {
+        if (TryParseSlotIndex(hitboxId, "drink_counter_", out var counterIndex))
+        {
+            slotRef = new ServingSlotRef(ServingTrayKind.DrinkCounter, counterIndex);
+            return true;
+        }
+
+        if (TryParseSlotIndex(hitboxId, "warming_tray_", out var trayIndex))
+        {
+            slotRef = new ServingSlotRef(ServingTrayKind.WarmingTray, trayIndex);
+            return true;
+        }
+
+        slotRef = default;
+        return false;
     }
 
     private static bool TryParseSlotIndex(string hitboxId, string prefix, out int index)
