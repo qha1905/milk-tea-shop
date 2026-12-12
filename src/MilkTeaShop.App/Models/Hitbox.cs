@@ -10,6 +10,12 @@ public static class HitboxIds
     public const string BrewDrinkButton = "drink_brew";
     public const string TrashButton = "trash_bin";
     public const string NextDayButton = "shop_next_day";
+    public const string RecipeBookButton = "hud_recipe_book";
+    public const string MuteButton = "hud_mute";
+    public const string PauseButton = "hud_pause";
+    public const string ResumeButton = "pause_resume";
+    public const string BackToMenuButton = "pause_menu";
+    public const string CloseRecipeBookButton = "recipe_book_close";
 
     public static string CustomerSlot(int slotIndex) => $"customer_slot_{slotIndex}";
     public static string Ingredient(string ingredientId) => $"ingredient_{ingredientId}";

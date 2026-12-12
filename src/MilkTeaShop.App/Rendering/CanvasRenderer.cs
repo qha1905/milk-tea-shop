@@ -10,12 +10,25 @@ public sealed class CanvasRenderer
 {
     private static readonly Hitbox NewGameHitbox = new(HitboxIds.NewGameButton, 500, 455, 280, 68);
     private static readonly Hitbox NextDayHitbox = new(HitboxIds.NextDayButton, 898, 620, 350, 64);
+    private static readonly Hitbox RecipeBookHitbox = new(HitboxIds.RecipeBookButton, 828, 12, 156, 40);
+    private static readonly Hitbox MuteHitbox = new(HitboxIds.MuteButton, 996, 12, 132, 40);
+    private static readonly Hitbox PauseHitbox = new(HitboxIds.PauseButton, 1140, 12, 116, 40);
+    private static readonly Hitbox ResumeHitbox = new(HitboxIds.ResumeButton, 490, 330, 300, 56);
+    private static readonly Hitbox BackToMenuHitbox = new(HitboxIds.BackToMenuButton, 490, 404, 300, 56);
+    private static readonly Hitbox CloseRecipeBookHitbox = new(HitboxIds.CloseRecipeBookButton, 520, 574, 240, 50);
 
     public IReadOnlyList<Hitbox> GetMenuHitboxes() => [NewGameHitbox];
 
+    public IReadOnlyList<Hitbox> GetPausedHitboxes() => [ResumeHitbox, BackToMenuHitbox];
+
+    public IReadOnlyList<Hitbox> GetRecipeBookHitboxes() => [CloseRecipeBookHitbox];
+
     public IReadOnlyList<Hitbox> GetShopHitboxes()
     {
-        var hitboxes = new List<Hitbox>(UpgradeCatalog.AllUpgrades.Count + 1);
+        var hitboxes = new List<Hitbox>(UpgradeCatalog.AllUpgrades.Count + 2)
+        {
+            MuteHitbox
+        };
         for (var i = 0; i < UpgradeCatalog.AllUpgrades.Count; i++)
         {
             hitboxes.Add(GetUpgradeButtonHitbox(i, UpgradeCatalog.AllUpgrades[i].Id));
@@ -26,7 +39,12 @@ public sealed class CanvasRenderer
 
     public IReadOnlyList<Hitbox> GetPlayingHitboxes(GameSessionState session)
     {
-        var hitboxes = new List<Hitbox>();
+        var hitboxes = new List<Hitbox>
+        {
+            RecipeBookHitbox,
+            MuteHitbox,
+            PauseHitbox
+        };
         CollectCustomerHitboxes(hitboxes, session);
         CollectDrinkStationHitboxes(hitboxes, session);
         CollectSnackStationHitboxes(hitboxes, session);
@@ -49,6 +67,16 @@ public sealed class CanvasRenderer
         else if (state == GameState.Playing)
         {
             RenderPlaying(commands, hitboxes, session, input);
+        }
+        else if (state == GameState.Paused)
+        {
+            RenderPlaying(commands, new List<Hitbox>(), session, InputState.Empty);
+            RenderPausedOverlay(commands, hitboxes, input);
+        }
+        else if (state == GameState.RecipeBook)
+        {
+            RenderPlaying(commands, new List<Hitbox>(), session, InputState.Empty);
+            RenderRecipeBookOverlay(commands, hitboxes, session, input);
         }
         else if (state == GameState.Shop)
         {
@@ -90,7 +118,7 @@ public sealed class CanvasRenderer
         commands.Add(RenderCommand.DrawText("Quầy Ăn Vặt (Snack Station)", 676, 418, "700 18px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
 
         // Thanh HUD cạnh trên
-        RenderHud(commands, session);
+        RenderHud(commands, hitboxes, session, input, showServingButtons: true);
 
         // Khách hàng tại quầy (tối đa 4 slot)
         RenderCustomers(commands, hitboxes, session);
@@ -751,7 +779,12 @@ public sealed class CanvasRenderer
         }
     }
 
-    private static void RenderHud(List<RenderCommand> commands, GameSessionState session)
+    private static void RenderHud(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input,
+        bool showServingButtons)
     {
         commands.Add(RenderCommand.DrawRect(0, 0, GameConstants.LogicalWidth, 64, "#5C3D2E"));
         commands.Add(RenderCommand.DrawLine(0, 64, GameConstants.LogicalWidth, 64, "#3E271D", 2));
@@ -786,6 +819,265 @@ public sealed class CanvasRenderer
             "#FFF8EE",
             "center",
             "middle"));
+
+        RenderHudMuteButton(commands, hitboxes, session, input);
+        if (!showServingButtons)
+        {
+            return;
+        }
+
+        RenderHudRecipeBookButton(commands, hitboxes, input);
+        RenderHudPauseButton(commands, hitboxes, input);
+    }
+
+    private static void RenderHudRecipeBookButton(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        InputState input)
+    {
+        var hovered = RecipeBookHitbox.Contains(input.PointerX, input.PointerY);
+        var fill = hovered ? "#9C6D54" : "#8A5E47";
+        commands.Add(RenderCommand.DrawRoundRect(RecipeBookHitbox.X, RecipeBookHitbox.Y, RecipeBookHitbox.Width, RecipeBookHitbox.Height, 12, fill, "#DEC3A8", 1.5));
+
+        // Biểu tượng quyển sách công thức nhỏ
+        var iconX = RecipeBookHitbox.X + 16;
+        var iconY = RecipeBookHitbox.Y + 11;
+        commands.Add(RenderCommand.DrawRoundRect(iconX, iconY, 16, 18, 3, "#FFF8EE", "#3E271D", 1.4));
+        commands.Add(RenderCommand.DrawLine(iconX + 5, iconY + 2, iconX + 5, iconY + 16, "#E07A5F", 1.6));
+        commands.Add(RenderCommand.DrawLine(iconX + 8, iconY + 6, iconX + 13, iconY + 6, "#8C6249", 1.3));
+        commands.Add(RenderCommand.DrawLine(iconX + 8, iconY + 10, iconX + 13, iconY + 10, "#8C6249", 1.3));
+
+        commands.Add(RenderCommand.DrawText(
+            "Công thức",
+            RecipeBookHitbox.X + 94,
+            RecipeBookHitbox.Y + 20,
+            "700 15px 'Segoe UI', 'Nunito', sans-serif",
+            "#FFF8EE",
+            "center",
+            "middle"));
+        hitboxes.Add(RecipeBookHitbox);
+    }
+
+    private static void RenderHudMuteButton(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input)
+    {
+        var hovered = MuteHitbox.Contains(input.PointerX, input.PointerY);
+        var fill = session.IsMuted
+            ? (hovered ? "#B45546" : "#9E4639")
+            : (hovered ? "#9C6D54" : "#8A5E47");
+        var stroke = session.IsMuted ? "#F5B7B1" : "#DEC3A8";
+        commands.Add(RenderCommand.DrawRoundRect(MuteHitbox.X, MuteHitbox.Y, MuteHitbox.Width, MuteHitbox.Height, 12, fill, stroke, 1.5));
+
+        // Biểu tượng loa + sóng âm hoặc gạch chéo khi Mute
+        var sx = MuteHitbox.X + 18;
+        var sy = MuteHitbox.Y + 20;
+        commands.Add(RenderCommand.DrawRoundRect(sx - 5, sy - 4, 7, 8, 2, "#FFF8EE"));
+        commands.Add(RenderCommand.DrawRoundRect(sx + 1, sy - 7, 6, 14, 2, "#FFF8EE"));
+        if (session.IsMuted)
+        {
+            commands.Add(RenderCommand.DrawLine(sx + 10, sy - 6, sx + 18, sy + 6, "#FFD1CC", 2.2));
+            commands.Add(RenderCommand.DrawLine(sx + 18, sy - 6, sx + 10, sy + 6, "#FFD1CC", 2.2));
+        }
+        else
+        {
+            commands.Add(RenderCommand.DrawArc(sx + 8, sy, 6, -0.4 * Math.PI, 0.4 * Math.PI, "#FFF8EE", 1.8));
+            commands.Add(RenderCommand.DrawArc(sx + 9, sy, 10, -0.38 * Math.PI, 0.38 * Math.PI, "#FFF8EE", 1.8));
+        }
+
+        commands.Add(RenderCommand.DrawText(
+            session.IsMuted ? "Âm: Tắt" : "Âm: Bật",
+            MuteHitbox.X + 82,
+            MuteHitbox.Y + 20,
+            "700 15px 'Segoe UI', 'Nunito', sans-serif",
+            "#FFF8EE",
+            "center",
+            "middle"));
+        hitboxes.Add(MuteHitbox);
+    }
+
+    private static void RenderHudPauseButton(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        InputState input)
+    {
+        var hovered = PauseHitbox.Contains(input.PointerX, input.PointerY);
+        var fill = hovered ? "#9C6D54" : "#8A5E47";
+        commands.Add(RenderCommand.DrawRoundRect(PauseHitbox.X, PauseHitbox.Y, PauseHitbox.Width, PauseHitbox.Height, 12, fill, "#DEC3A8", 1.5));
+
+        var px = PauseHitbox.X + 16;
+        var py = PauseHitbox.Y + 13;
+        commands.Add(RenderCommand.DrawRoundRect(px, py, 4, 14, 1.5, "#FFF8EE"));
+        commands.Add(RenderCommand.DrawRoundRect(px + 7, py, 4, 14, 1.5, "#FFF8EE"));
+
+        commands.Add(RenderCommand.DrawText(
+            "Tạm dừng",
+            PauseHitbox.X + 70,
+            PauseHitbox.Y + 20,
+            "700 14.5px 'Segoe UI', 'Nunito', sans-serif",
+            "#FFF8EE",
+            "center",
+            "middle"));
+        hitboxes.Add(PauseHitbox);
+    }
+
+    private static void RenderPausedOverlay(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        InputState input)
+    {
+        commands.Add(RenderCommand.DrawRect(0, 0, GameConstants.LogicalWidth, GameConstants.LogicalHeight, "#2D1E16", alpha: 0.55));
+        commands.Add(RenderCommand.DrawRoundRect(410, 200, 460, 300, 24, "#FFFDF9", "#DEC3A8", 3));
+        commands.Add(RenderCommand.DrawRoundRect(410, 200, 460, 74, 24, "#F4DFC8", "#DEC3A8", 2));
+        commands.Add(RenderCommand.DrawText(
+            "Tạm dừng",
+            640,
+            237,
+            "700 28px 'Segoe UI', 'Nunito', sans-serif",
+            "#5C3D2E",
+            "center",
+            "middle"));
+        commands.Add(RenderCommand.DrawText(
+            "Đồng hồ và khách hàng đang được giữ nguyên",
+            640,
+            298,
+            "500 15px 'Segoe UI', 'Nunito', sans-serif",
+            "#8C6249",
+            "center",
+            "middle"));
+
+        RenderModalActionButton(commands, hitboxes, input, ResumeHitbox, "Tiếp tục", "#7BC47F", "#68B66D", "#4D8B52", "#FFFFFF");
+        RenderModalActionButton(commands, hitboxes, input, BackToMenuHitbox, "Về Menu", "#FAF3EA", "#F2E2D0", "#C8A98E", "#5C3D2E");
+    }
+
+    private static void RenderRecipeBookOverlay(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input)
+    {
+        commands.Add(RenderCommand.DrawRect(0, 0, GameConstants.LogicalWidth, GameConstants.LogicalHeight, "#2D1E16", alpha: 0.55));
+        commands.Add(RenderCommand.DrawRoundRect(190, 84, 900, 562, 24, "#FFFDF9", "#DEC3A8", 3));
+        commands.Add(RenderCommand.DrawRoundRect(190, 84, 900, 72, 24, "#F4DFC8", "#DEC3A8", 2));
+        commands.Add(RenderCommand.DrawText(
+            "Sổ Công Thức (Recipe Book)",
+            640,
+            110,
+            "700 24px 'Segoe UI', 'Nunito', sans-serif",
+            "#5C3D2E",
+            "center",
+            "middle"));
+        commands.Add(RenderCommand.DrawText(
+            "Công thức đồ uống đã mở khóa • Thời gian chơi đang tạm dừng",
+            640,
+            138,
+            "500 13.5px 'Segoe UI', 'Nunito', sans-serif",
+            "#8C6249",
+            "center",
+            "middle"));
+
+        var unlockedRecipes = MenuCatalog.DrinkRecipes
+            .Where(r => session.UnlockedMenuItemIds.Contains(r.MenuItemId))
+            .ToList();
+
+        for (var i = 0; i < unlockedRecipes.Count; i++)
+        {
+            var recipe = unlockedRecipes[i];
+            var menu = MenuCatalog.GetMenuItem(recipe.MenuItemId);
+            var rowY = 174.0 + i * 128.0;
+
+            commands.Add(RenderCommand.DrawRoundRect(224, rowY, 832, 114, 16, "#FAF3EA", "#DEC3A8", 1.8));
+            RenderMiniDrinkIcon(commands, 274, rowY + 57, menu, 1.05);
+
+            commands.Add(RenderCommand.DrawText(
+                menu.Name,
+                322,
+                rowY + 38,
+                "700 18px 'Segoe UI', 'Nunito', sans-serif",
+                "#5C3D2E",
+                "left",
+                "middle"));
+
+            commands.Add(RenderCommand.DrawRoundRect(322, rowY + 58, 72, 32, 10, "#EDF7EE", "#81B29A", 1.4));
+            commands.Add(RenderCommand.DrawText(
+                $"${menu.Price}",
+                358,
+                rowY + 74,
+                "700 16px 'Segoe UI', 'Nunito', sans-serif",
+                "#4D8B52",
+                "center",
+                "middle"));
+
+            string[] ingIds = [recipe.BaseIngredientId, recipe.MixIngredientId, recipe.ToppingIngredientId];
+            string[] groupLabels = ["Cốt trà", "Pha nền", "Topping"];
+            for (var col = 0; col < ingIds.Length; col++)
+            {
+                var ing = MenuCatalog.GetIngredient(ingIds[col]);
+                var pillX = 556.0 + col * 166.0;
+                var pillY = rowY + 30.0;
+                commands.Add(RenderCommand.DrawRoundRect(pillX, pillY, 144, 58, 12, "#FFFDF9", "#D7BEA8", 1.5));
+                commands.Add(RenderCommand.DrawCircle(pillX + 20, pillY + 30, 9, ing.Color, ing.AccentColor, 1.5));
+                commands.Add(RenderCommand.DrawText(
+                    groupLabels[col],
+                    pillX + 36,
+                    pillY + 17,
+                    "600 10.5px 'Segoe UI', 'Nunito', sans-serif",
+                    "#8C6249",
+                    "left",
+                    "middle"));
+                commands.Add(RenderCommand.DrawText(
+                    ing.Name,
+                    pillX + 36,
+                    pillY + 38,
+                    "700 13px 'Segoe UI', 'Nunito', sans-serif",
+                    "#5C3D2E",
+                    "left",
+                    "middle"));
+
+                if (col < ingIds.Length - 1)
+                {
+                    commands.Add(RenderCommand.DrawText(
+                        "+",
+                        pillX + 155,
+                        pillY + 29,
+                        "700 18px 'Segoe UI', 'Nunito', sans-serif",
+                        "#8C6249",
+                        "center",
+                        "middle"));
+                }
+            }
+        }
+
+        RenderModalActionButton(commands, hitboxes, input, CloseRecipeBookHitbox, "Đóng", "#E07A5F", "#C8644B", "#A84E37", "#FFFFFF");
+    }
+
+    private static void RenderModalActionButton(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        InputState input,
+        Hitbox box,
+        string label,
+        string normalFill,
+        string hoverFill,
+        string strokeColor,
+        string textColor)
+    {
+        var hovered = box.Contains(input.PointerX, input.PointerY);
+        var y = hovered && input.IsPointerDown ? box.Y + 2 : box.Y;
+        var fill = hovered ? hoverFill : normalFill;
+        commands.Add(RenderCommand.DrawRoundRect(box.X, y + 4, box.Width, box.Height, 16, strokeColor));
+        commands.Add(RenderCommand.DrawRoundRect(box.X, y, box.Width, box.Height, 16, fill, strokeColor, 2));
+        commands.Add(RenderCommand.DrawText(
+            label,
+            box.X + box.Width / 2,
+            y + box.Height / 2,
+            "700 20px 'Segoe UI', 'Nunito', sans-serif",
+            textColor,
+            "center",
+            "middle"));
+        hitboxes.Add(box);
     }
 
     private static void RenderShop(
@@ -795,7 +1087,7 @@ public sealed class CanvasRenderer
         InputState input)
     {
         commands.Add(RenderCommand.DrawGradientRect(0, 64, GameConstants.LogicalWidth, GameConstants.LogicalHeight - 64, "#FFF6E9", "#F7DFC2"));
-        RenderHud(commands, session);
+        RenderHud(commands, hitboxes, session, input, showServingButtons: false);
 
         RenderDaySummaryPanel(commands, session);
         RenderShopUpgrades(commands, hitboxes, session, input);
