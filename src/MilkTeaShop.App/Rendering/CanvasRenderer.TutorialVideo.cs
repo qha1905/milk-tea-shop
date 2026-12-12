@@ -197,8 +197,16 @@ public sealed partial class CanvasRenderer
 
         if (t >= 1.4 && t < 2.8)
         {
-            ctx.Draw(RenderCommand.DrawRoundRect(342, 260, 102, 34, 9, "#FFFFFF", "#E07A5F", 1.8));
-            ctx.Draw(RenderCommand.DrawText("Đặt Bàn 2!", 393, 277, UiFont("700 11.5px"), "#5C3D2E", "center", "middle"));
+            var menu = MenuCatalog.GetMenuItem(MenuCatalog.DrinkPearlMilkTeaId);
+            ctx.Draw(RenderCommand.DrawRoundRect(344, 240, 96, 62, 11, "#FFFDF5", "#E07A5F", 2.0));
+            RenderMiniDrinkIcon(ctx, 392, 262, menu, 0.46);
+            RenderDrinkSizeBadge(ctx, 376, 252, DrinkSize.Medium, 8);
+            ctx.Draw(RenderCommand.DrawText("Trà sữa", 392, 290, UiFont("700 10px"), "#5C3D2E", "center", "middle"));
+
+            // Nút "✓ Xác nhận đơn" trên quầy thu ngân
+            var clicked = t >= 2.2;
+            ctx.Draw(RenderCommand.DrawRoundRect(224, 372, 110, 28, 7, clicked ? "#68B66D" : "#4D8B52", "#FFF8EE", 1.6));
+            ctx.Draw(RenderCommand.DrawText("✓ Xác nhận đơn", 279, 386, UiFont("700 10.5px"), "#FFFFFF", "center", "middle"));
         }
 
         if (t >= 1.7)
@@ -213,21 +221,22 @@ public sealed partial class CanvasRenderer
 
         if (t >= 4.2)
         {
-            // Bong bóng Order + Patience trên Bàn 2
+            // Bong bóng Order có tên món + Patience trên Bàn 2
             var menu = MenuCatalog.GetMenuItem(MenuCatalog.DrinkPearlMilkTeaId);
-            ctx.Draw(RenderCommand.DrawRoundRect(634, 224, 92, 56, 12, "#FFFFFF", "#C8A98E", 1.8));
-            RenderMiniDrinkIcon(ctx, 680, 254, menu, 0.58);
-            RenderDrinkSizeBadge(ctx, 660, 238, DrinkSize.Medium, 9);
+            ctx.Draw(RenderCommand.DrawRoundRect(632, 218, 96, 64, 12, "#FFFFFF", "#C8A98E", 1.8));
+            RenderMiniDrinkIcon(ctx, 680, 242, menu, 0.50);
+            RenderDrinkSizeBadge(ctx, 661, 232, DrinkSize.Medium, 8.5);
+            ctx.Draw(RenderCommand.DrawText("Trà sữa", 680, 270, UiFont("700 10px"), "#5C3D2E", "center", "middle"));
             RenderProgressBar(ctx, 634, 286, 92, 10, 0.85, "#4CAF50", trackRadius: 5, padding: 1);
         }
 
         return t < 1.4
-            ? "1) Khách mới bước vào Quầy Thu Ngân để gọi món..."
+            ? "1) Khách mới bước vào Quầy Thu Ngân và hiện tên món trên đầu..."
             : t < 2.8
-                ? "2) Nhân viên thu ngân tiếp nhận đơn và ghi ngay lên Bảng Danh Sách Order!"
+                ? "2) Nhân viên bấm ✓ Xác nhận đơn tại Quầy Thu Ngân để tiếp nhận order!"
                 : t < 4.4
-                    ? "3) Khách tự di chuyển sang khu vực bàn ghế ngồi lại (Bàn 2)."
-                    : "4) Khách ngồi chờ tại Bàn 2 — xem Bảng Order để biết món và Size cần làm!";
+                    ? "3) Sau khi xác nhận, khách tự di chuyển sang khu vực bàn ghế ngồi lại (Bàn 2)."
+                    : "4) Tên món hiện rõ cả trên đầu khách ngồi bàn lẫn Bảng Danh Sách Order!";
     }
 
     private static string RenderVideoScenarioBrewAndSize(RenderContext ctx, double t)

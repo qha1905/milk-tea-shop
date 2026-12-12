@@ -1,7 +1,7 @@
 namespace MilkTeaShop.App.Models;
 
 /// <summary>
-/// Định nghĩa một bản nhạc nền Lo-fi xu hướng cho quán.
+/// Định nghĩa một bản nhạc nền Lo-fi lấy cảm hứng từ các ca khúc viral TikTok hợp vibe quán.
 /// </summary>
 public sealed record LofiTrackDefinition(
     string Id,
@@ -12,47 +12,47 @@ public sealed record LofiTrackDefinition(
     string AccentColor);
 
 /// <summary>
-/// Danh mục các bản nhạc Lo-fi chill để người chơi lựa chọn phát tại quán.
+/// Danh sách nhạc nền Lo-fi viral TikTok Việt Nam chill quán cà phê & trà sữa.
 /// </summary>
 public static class LofiMusicCatalog
 {
-    public const string SaigonRainId = "saigon_rain";
-    public const string MilkTeaAfternoonId = "milk_tea_afternoon";
-    public const string OldQuarterNightId = "old_quarter_night";
-    public const string MorningSunshineId = "morning_sunshine";
+    public const string PhepMauId = "phep_mau_lofi";
+    public const string TungNgayYeuEmId = "tung_ngay_yeu_em_lofi";
+    public const string BauTroiMoiId = "bau_troi_moi_lofi";
+    public const string ChuyenChungTaSauNayId = "chuyen_chung_ta_sau_nay_lofi";
 
-    public const string DefaultTrackId = MilkTeaAfternoonId;
+    public const string DefaultTrackId = PhepMauId;
 
     public static IReadOnlyList<LofiTrackDefinition> AllTracks { get; } =
     [
         new(
-            MilkTeaAfternoonId,
-            "Chiều Trà Sữa",
-            "Giai điệu Rhodes êm dịu • Nhịp quán quen ấm cúng",
-            "Trending",
-            82,
+            PhepMauId,
+            "Phép Màu (Lofi Chill)",
+            "MAYDAYs ft. Minh Tốc • OST Đàn Cá Gỗ • Vibe quán chill nhẹ",
+            "Hot TikTok",
+            76,
             "#E07A5F"),
         new(
-            SaigonRainId,
-            "Sài Gòn Mưa Phùn",
-            "Hợp âm Jazz 7th chậm rãi • Tiếng đĩa than chill mưa nhẹ",
-            "Chill Mưa",
-            72,
+            TungNgayYeuEmId,
+            "Từng Ngày Yêu Em (Lofi)",
+            "Bùi Trường Linh • Giai điệu lãng mạn, ngọt dịu buổi chiều",
+            "Viral TikTok",
+            82,
+            "#68B66D"),
+        new(
+            BauTroiMoiId,
+            "Bầu Trời Mới (Acoustic Lofi)",
+            "Da LAB ft. Minh Tốc & Lam • Nhịp tươi sáng mở quán",
+            "Trending",
+            86,
             "#6C9BCF"),
         new(
-            OldQuarterNightId,
-            "Đêm Phố Cổ",
-            "Lo-fi đêm muộn mơ màng • Bass trầm thư giãn",
-            "Late Night",
-            68,
-            "#8F5678"),
-        new(
-            MorningSunshineId,
-            "Nắng Sáng Ban Mai",
-            "Giai điệu tươi sáng mở quán • Nhịp nhanh năng lượng",
-            "Mở Quán",
-            88,
-            "#68B66D")
+            ChuyenChungTaSauNayId,
+            "Chuyện Chúng Ta Sau Này (Lofi)",
+            "Slowed + Reverb • Deep Rhodes chill sâu lắng buổi tối",
+            "Chill Đêm",
+            70,
+            "#8F5678")
     ];
 
     private static readonly Dictionary<string, LofiTrackDefinition> TracksById =

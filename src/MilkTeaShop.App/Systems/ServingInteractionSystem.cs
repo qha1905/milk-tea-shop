@@ -87,6 +87,26 @@ public sealed class ServingInteractionSystem
             return true;
         }
 
+        // Bấm nút Xác nhận đơn trên Quầy Thu Ngân -> khách đi về bàn
+        if (hitbox.Id == HitboxIds.ConfirmOrderButton)
+        {
+            if (CustomerSystem.ConfirmOrderAtCashier(session, pendingSounds))
+            {
+                return true;
+            }
+        }
+
+        // Bấm vào khách đang chờ xác nhận đơn tại Quầy Thu Ngân (khi không cầm món) -> xác nhận đơn cho khách về bàn
+        if (interaction.SelectedSlot is null
+            && HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.CustomerSlotPrefix, out var orderingSlot)
+            && orderingSlot >= 0
+            && orderingSlot < session.CustomerSlots.Length
+            && session.CustomerSlots[orderingSlot] is { Phase: CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter, OrderConfirmed: false })
+        {
+            CustomerSystem.ConfirmOrderAtCashier(session, pendingSounds, orderingSlot);
+            return true;
+        }
+
         // Bấm vào khách đang chờ thanh toán để nhận tiền / mở tủ tiền thối
         if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.CustomerSlotPrefix, out var payingSlot)
             && payingSlot >= 0

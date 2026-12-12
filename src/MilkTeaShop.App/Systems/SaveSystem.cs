@@ -178,7 +178,14 @@ public sealed class SaveSystem
             unlockedSet.Add(id);
         }
 
-        foreach (var defaultId in MenuCatalog.GetDefaultUnlockedIds())
+        string[] requiredLegacyDefaults =
+        [
+            MenuCatalog.DrinkPearlMilkTeaId,
+            MenuCatalog.DrinkPeachTeaId,
+            MenuCatalog.SnackFriedFishBallsId,
+            MenuCatalog.SnackMixedRicePaperId
+        ];
+        foreach (var defaultId in requiredLegacyDefaults)
         {
             if (!unlockedSet.Contains(defaultId))
             {

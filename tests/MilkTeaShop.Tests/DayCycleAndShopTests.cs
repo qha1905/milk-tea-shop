@@ -410,10 +410,11 @@ public class DayCycleAndShopTests
         var c1 = Assert.Single(highDayEngine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(2, c1.Order.Items.Count);
         Assert.Equal(32.0, c1.MaxPatience, precision: 2);
+        ClickHitbox(highDayEngine, HitboxIds.ConfirmOrderButton);
 
-        AdvanceSeconds(highDayEngine, 4.4);
+        AdvanceSeconds(highDayEngine, 4.35);
         Assert.Equal(1, highDayEngine.Session.CustomerSlots.Count(c => c != null));
-        AdvanceSeconds(highDayEngine, 0.1);
+        AdvanceSeconds(highDayEngine, 0.2);
         Assert.Equal(2, highDayEngine.Session.CustomerSlots.Count(c => c != null));
     }
 }

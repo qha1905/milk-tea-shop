@@ -1,19 +1,41 @@
 let activeLoopId = 0;
 
 const LOFI_TRACKS = {
-    milk_tea_afternoon: {
-        bpm: 82,
+    phep_mau_lofi: {
+        bpm: 76,
         chords: [
             [174.61, 220.0, 261.63, 329.63], // Fmaj7
+            [196.0, 246.94, 293.66, 392.0],  // G6
             [164.81, 196.0, 246.94, 293.66], // Em7
-            [146.83, 174.61, 220.0, 261.63], // Dm7
+            [110.0, 164.81, 196.0, 261.63]   // Am7
+        ],
+        bass: [87.31, 98.0, 82.41, 55.0],
+        melody: [523.25, 587.33, 659.25, 0, 587.33, 523.25, 493.88, 0, 440.0, 493.88, 523.25, 0, 392.0, 440.0, 523.25, 0]
+    },
+    tung_ngay_yeu_em_lofi: {
+        bpm: 82,
+        chords: [
+            [130.81, 164.81, 196.0, 246.94], // Cmaj7
+            [196.0, 246.94, 293.66, 329.63], // G6
+            [110.0, 164.81, 196.0, 246.94],  // Am9
+            [174.61, 220.0, 261.63, 329.63]  // Fmaj7
+        ],
+        bass: [65.41, 98.0, 55.0, 87.31],
+        melody: [659.25, 0, 587.33, 523.25, 587.33, 0, 493.88, 440.0, 523.25, 0, 440.0, 392.0, 440.0, 523.25, 587.33, 0]
+    },
+    bau_troi_moi_lofi: {
+        bpm: 86,
+        chords: [
+            [196.0, 246.94, 293.66, 369.99], // Gmaj7
+            [146.83, 185.0, 220.0, 293.66],  // Dadd9
+            [164.81, 196.0, 246.94, 293.66], // Em7
             [130.81, 164.81, 196.0, 246.94]  // Cmaj7
         ],
-        bass: [87.31, 82.41, 73.42, 65.41],
-        melody: [523.25, 0, 659.25, 587.33, 493.88, 0, 587.33, 523.25, 440.0, 0, 523.25, 493.88, 392.0, 440.0, 523.25, 0]
+        bass: [98.0, 73.42, 82.41, 65.41],
+        melody: [587.33, 659.25, 0, 739.99, 659.25, 587.33, 493.88, 0, 523.25, 587.33, 659.25, 0, 587.33, 493.88, 440.0, 0]
     },
-    saigon_rain: {
-        bpm: 72,
+    chuyen_chung_ta_sau_nay_lofi: {
+        bpm: 70,
         chords: [
             [146.83, 174.61, 220.0, 261.63, 329.63], // Dm9
             [196.0, 246.94, 293.66, 349.23],         // G7
@@ -21,29 +43,7 @@ const LOFI_TRACKS = {
             [110.0, 164.81, 196.0, 246.94]           // Am7
         ],
         bass: [73.42, 98.0, 65.41, 55.0],
-        melody: [440.0, 0, 523.25, 0, 587.33, 523.25, 493.88, 0, 392.0, 440.0, 493.88, 0, 329.63, 0, 392.0, 440.0]
-    },
-    old_quarter_night: {
-        bpm: 68,
-        chords: [
-            [110.0, 164.81, 196.0, 246.94],  // Am9
-            [174.61, 220.0, 261.63, 329.63], // Fmaj7
-            [146.83, 174.61, 220.0, 261.63], // Dm7
-            [164.81, 207.65, 246.94, 293.66] // E7
-        ],
-        bass: [55.0, 87.31, 73.42, 82.41],
-        melody: [329.63, 0, 392.0, 440.0, 0, 523.25, 493.88, 0, 440.0, 392.0, 349.23, 0, 329.63, 0, 293.66, 0]
-    },
-    morning_sunshine: {
-        bpm: 88,
-        chords: [
-            [196.0, 246.94, 293.66, 369.99], // Gmaj7
-            [164.81, 196.0, 246.94, 293.66], // Em7
-            [130.81, 164.81, 196.0, 246.94], // Cmaj7
-            [146.83, 185.0, 220.0, 261.63]   // D7
-        ],
-        bass: [98.0, 82.41, 65.41, 73.42],
-        melody: [587.33, 659.25, 0, 739.99, 659.25, 587.33, 493.88, 0, 523.25, 587.33, 659.25, 0, 587.33, 493.88, 440.0, 0]
+        melody: [440.0, 0, 523.25, 493.88, 440.0, 0, 392.0, 329.63, 349.23, 0, 440.0, 392.0, 329.63, 0, 293.66, 0]
     }
 };
 
@@ -51,7 +51,7 @@ function createAudioPlayer() {
     let audioCtx = null;
     let isMuted = false;
     let musicEnabled = true;
-    let activeTrackId = "milk_tea_afternoon";
+    let activeTrackId = "phep_mau_lofi";
     let bgmMasterGain = null;
     let bgmFilter = null;
     let noiseBuffer = null;
@@ -204,7 +204,7 @@ function createAudioPlayer() {
             return;
         }
 
-        const track = LOFI_TRACKS[activeTrackId] || LOFI_TRACKS.milk_tea_afternoon;
+        const track = LOFI_TRACKS[activeTrackId] || LOFI_TRACKS.phep_mau_lofi;
         const eighthDur = 60.0 / track.bpm / 2.0; // mỗi bước = móc đơn (8 bước = 1 ô nhịp)
 
         while (nextStepTime < audioCtx.currentTime + 0.28) {
@@ -288,7 +288,7 @@ function createAudioPlayer() {
         },
         syncMusic(trackId, enabled) {
             const nextEnabled = Boolean(enabled);
-            const nextTrack = trackId || "milk_tea_afternoon";
+            const nextTrack = trackId || "phep_mau_lofi";
             if (nextTrack !== activeTrackId) {
                 activeTrackId = nextTrack;
                 stepIndex = 0;

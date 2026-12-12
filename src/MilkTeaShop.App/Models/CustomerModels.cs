@@ -71,11 +71,18 @@ public sealed class CustomerState
     public CustomerPhase Phase { get; set; } = CustomerPhase.EnteringCounter;
     public double PhaseProgress { get; set; }
     public int PaidAmount { get; set; }
+
+    /// <summary>
+    /// Nhân viên thu ngân đã bấm Xác nhận đơn hay chưa (khách chỉ đi về bàn sau khi đơn được xác nhận).
+    /// </summary>
+    public bool OrderConfirmed { get; set; }
     public required int AvatarVariant { get; init; }
 
     public int TableNumber => SlotIndex + 1;
 
     public bool IsOrderPlaced => Phase != CustomerPhase.EnteringCounter;
+
+    public bool IsWaitingOrderConfirmation => Phase == CustomerPhase.OrderingAtCounter && !OrderConfirmed;
 
     public bool IsAtTable => Phase is CustomerPhase.SeatedWaiting or CustomerPhase.WaitingToPay;
 

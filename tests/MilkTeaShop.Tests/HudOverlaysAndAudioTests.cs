@@ -77,9 +77,11 @@ public class HudOverlaysAndAudioTests
         Assert.True(recipeBookBox.X + recipeBookBox.Width < muteBox.X);
         Assert.True(muteBox.X + muteBox.Width < pauseBox.X);
 
-        // Sinh 1 khách, chờ khách ra bàn ngồi rồi khởi động đồng thời máy pha trà, bếp chiên, quầy trộn
-        AdvanceSeconds(engine, 3.1);
+        // Sinh 1 khách, bấm Xác nhận đơn để khách ra bàn ngồi rồi khởi động đồng thời máy pha trà, bếp chiên, quầy trộn
+        AdvanceSeconds(engine, 1.6);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+        AdvanceSeconds(engine, 0.8);
 
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngFreshMilkId));
@@ -142,8 +144,10 @@ public class HudOverlaysAndAudioTests
     {
         var engine = CreateStartedEngine();
 
-        AdvanceSeconds(engine, 3.1);
+        AdvanceSeconds(engine, 1.6);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+        AdvanceSeconds(engine, 0.8);
 
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngFreshMilkId));

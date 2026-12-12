@@ -28,6 +28,47 @@ public sealed class CustomerSystem
         UpdateSpawning(session, deltaTime, random, guidedTutorialSystem);
     }
 
+    public static bool ConfirmOrderAtCashier(GameSessionState session, List<SoundEvent> pendingSounds, int? specificSlotIndex = null)
+    {
+        CustomerState? customer = null;
+        if (specificSlotIndex is { } idx && idx >= 0 && idx < session.CustomerSlots.Length)
+        {
+            var candidate = session.CustomerSlots[idx];
+            if (candidate is { Phase: CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter, OrderConfirmed: false })
+            {
+                customer = candidate;
+            }
+        }
+        else
+        {
+            customer = session.CustomerSlots.FirstOrDefault(c =>
+                c is { Phase: CustomerPhase.OrderingAtCounter, OrderConfirmed: false })
+                ?? session.CustomerSlots.FirstOrDefault(c =>
+                    c is { Phase: CustomerPhase.EnteringCounter, OrderConfirmed: false });
+        }
+
+        if (customer is null)
+        {
+            return false;
+        }
+
+        customer.OrderConfirmed = true;
+        customer.EnterProgress = 1.0;
+        customer.Phase = CustomerPhase.WalkingToTable;
+        customer.PhaseProgress = 0.0;
+
+        session.FloatingTexts.Add(new FloatingTextState
+        {
+            Text = $"Đã nhận đơn → Bàn {customer.TableNumber}",
+            X = 160.0,
+            Y = 175.0,
+            Color = "#4D8B52",
+            Duration = 1.2
+        });
+        pendingSounds.Add(SoundEvent.Click);
+        return true;
+    }
+
     private static void UpdateActiveCustomers(
         GameSessionState session,
         double deltaTime,
@@ -82,15 +123,13 @@ public sealed class CustomerSystem
 
         if (customer.Phase == CustomerPhase.OrderingAtCounter)
         {
-            var duration = GameConstants.CustomerCounterOrderDurationSeconds;
-            var needed = (1.0 - customer.PhaseProgress) * duration;
-            if (remaining + 1e-9 < needed)
+            // Khách dừng lại tại Quầy Thu Ngân chờ nhân viên bấm "Xác nhận đơn" rồi mới đi về bàn
+            if (!customer.OrderConfirmed)
             {
-                customer.PhaseProgress = Math.Min(1.0, customer.PhaseProgress + remaining / duration);
+                customer.PhaseProgress = (customer.PhaseProgress + remaining * 0.8) % 1.0;
                 return 0;
             }
 
-            remaining = Math.Max(0, remaining - needed);
             customer.Phase = CustomerPhase.WalkingToTable;
             customer.PhaseProgress = 0.0;
         }
@@ -131,6 +170,12 @@ public sealed class CustomerSystem
         }
 
         if (session.CustomerSpawnTimer > 1e-9)
+        {
+            return;
+        }
+
+        // Quầy thu ngân chỉ tiếp một khách mỗi lần: chờ xác nhận đơn xong mới đón khách tiếp theo
+        if (session.HasCustomerAtCashier)
         {
             return;
         }

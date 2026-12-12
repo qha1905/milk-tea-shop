@@ -52,7 +52,12 @@ public class SaveSystemAndGameOverTests
 
     private static void AdvanceUntilSeated(GameEngine engine, CustomerState customer)
     {
-        AdvanceSeconds(engine, 1.6, step: 0.05);
+        if (!customer.OrderConfirmed)
+        {
+            ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+        }
+
+        AdvanceSeconds(engine, 1.0, step: 0.05);
         Assert.Equal(CustomerPhase.SeatedWaiting, customer.Phase);
     }
 
@@ -240,7 +245,7 @@ public class SaveSystemAndGameOverTests
         Assert.Equal(0, reloadedEngine.Session.Money);
         Assert.Equal(5, reloadedEngine.Session.Reputation);
         Assert.Equal(0, reloadedEngine.Session.DrinkSpeedUpgradeLevel);
-        Assert.Equal(4, reloadedEngine.Session.UnlockedMenuItemIds.Count);
+        Assert.Equal(8, reloadedEngine.Session.UnlockedMenuItemIds.Count);
 
         var restartedEngine = new GameEngine(new FakeRandomSource(), storage);
         ClickHitbox(restartedEngine, HitboxIds.ContinueButton);
@@ -324,7 +329,7 @@ public class SaveSystemAndGameOverTests
         Assert.Equal(0, engine.Session.DrinkSpeedUpgradeLevel);
         Assert.Equal(0, engine.Session.SnackSpeedUpgradeLevel);
         Assert.Equal(0, engine.Session.PatienceUpgradeLevel);
-        Assert.Equal(4, engine.Session.UnlockedMenuItemIds.Count);
+        Assert.Equal(8, engine.Session.UnlockedMenuItemIds.Count);
         Assert.InRange(engine.Session.TimeRemaining, 179.95, 180.0);
         Assert.Contains(SoundEvent.Click, engine.Render().SoundEvents);
 

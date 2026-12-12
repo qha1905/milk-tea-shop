@@ -7,6 +7,7 @@ public enum GuidedTutorialStep
 {
     Inactive,
     WaitForCustomer,
+    ConfirmCustomerOrder,
     SelectBaseIngredient,
     SelectMixIngredient,
     SelectToppingIngredient,

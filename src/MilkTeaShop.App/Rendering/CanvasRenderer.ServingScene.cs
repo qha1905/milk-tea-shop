@@ -9,7 +9,7 @@ public sealed partial class CanvasRenderer
     private static readonly IngredientGroup[] IngredientGroups =
         [IngredientGroup.Base, IngredientGroup.Mix, IngredientGroup.Topping];
 
-    private static readonly string[] IngredientGroupTitles = ["Cốt trà", "Pha nền", "Topping"];
+    private static readonly string[] IngredientGroupTitles = ["Cốt trà / CF", "Pha nền", "Topping / Đá"];
 
     private sealed record SnackDeviceRenderConfig(
         SnackDeviceType DeviceType,
@@ -17,18 +17,16 @@ public sealed partial class CanvasRenderer
         string CookingLabel,
         double BoxY,
         string ProgressFill,
-        double ButtonY,
-        double ButtonWidth,
-        string LabelFontSpec);
+        double ButtonY);
 
     private static readonly SnackDeviceRenderConfig[] SnackDeviceConfigs =
     [
-        new(SnackDeviceType.Fryer, "Bếp Chiên", "Đang chiên...", 442, "#F4B942", 474, 138, "700 10px"),
-        new(SnackDeviceType.Mixer, "Quầy Trộn", "Đang trộn...", 566, "#7BC47F", 598, 172, "700 11px")
+        new(SnackDeviceType.Fryer, "Bếp Chiên", "Đang chiên...", 442, "#F4B942", 474),
+        new(SnackDeviceType.Mixer, "Quầy Trộn", "Đang trộn...", 566, "#7BC47F", 598)
     ];
 
     private static Hitbox GetIngredientHitbox(string ingredientId, int col, int row) =>
-        new(HitboxIds.Ingredient(ingredientId), 44.0 + col * 128.0, 450.0 + row * 38.0, 118, 33);
+        new(HitboxIds.Ingredient(ingredientId), 44.0 + col * 128.0, 445.0 + row * 29.0, 118, 26);
 
     private static Hitbox GetDrinkSizeHitbox(DrinkSize size, int index) =>
         new(HitboxIds.DrinkSize(size), 96.0 + index * 110.0, 566.0, 102, 30);
@@ -40,8 +38,12 @@ public sealed partial class CanvasRenderer
         _ => new(HitboxIds.DrinkCounterSlot(slotIndex), 438.0 + slotIndex * 92.0, 456, 84, 128)
     };
 
-    private static Hitbox GetSnackButtonHitbox(SnackDeviceRenderConfig config, int index, string menuItemId) =>
-        new(HitboxIds.SnackButton(menuItemId), 676.0 + index * 142.0, config.ButtonY, config.ButtonWidth, 48);
+    private static Hitbox GetSnackButtonHitbox(SnackDeviceRenderConfig config, int index, int snackCount, string menuItemId) => snackCount switch
+    {
+        >= 3 => new(HitboxIds.SnackButton(menuItemId), 674.0 + index * 94.0, config.ButtonY, 90, 48),
+        2 => new(HitboxIds.SnackButton(menuItemId), 676.0 + index * 140.0, config.ButtonY, 136, 48),
+        _ => new(HitboxIds.SnackButton(menuItemId), 676.0, config.ButtonY, 176, 48)
+    };
 
     private static Hitbox GetWarmingTraySlotHitbox(int slotIndex, int capacity) => capacity switch
     {
@@ -54,7 +56,12 @@ public sealed partial class CanvasRenderer
         if (ctx.ShouldDraw)
         {
             RenderServingBackdrop(ctx);
-            RenderCashierCounterAndStaff(ctx);
+        }
+
+        RenderCashierCounterAndStaff(ctx);
+
+        if (ctx.ShouldDraw)
+        {
             RenderOrderListBoard(ctx);
         }
 
@@ -331,13 +338,26 @@ public sealed partial class CanvasRenderer
     private static void RenderCashierCounterAndStaff(RenderContext ctx)
     {
         var session = ctx.Session;
+        var hasUnconfirmedAtCashier = session.CustomerSlots.Any(c =>
+            c is { Phase: CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter, OrderConfirmed: false });
+
+        if (hasUnconfirmedAtCashier)
+        {
+            ctx.AddHitbox(ConfirmOrderHitbox);
+        }
+
+        if (!ctx.ShouldDraw)
+        {
+            return;
+        }
+
         var hasCustomerAtCashier = session.HasCustomerAtCashier;
         var idleBob = Math.Sin(session.ElapsedVisualTime * (hasCustomerAtCashier ? 8.0 : 2.5)) * (hasCustomerAtCashier ? 2.5 : 1.0);
 
         // Vách & biển hiệu Quầy Thu Ngân
         ctx.Draw(RenderCommand.DrawRoundRect(16, 74, 258, 272, 16, "#FDF4E7", "#DEC3A8", 1.8));
-        ctx.Draw(RenderCommand.DrawRoundRect(28, 84, 148, 32, 9, "#5C3D2E", "#C8A98E", 1.8));
-        ctx.Draw(RenderCommand.DrawText("QUẦY THU NGÂN", 102, 100, UiFont("700 12.5px"), "#FFF8EE", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawRoundRect(26, 82, 140, 28, 9, "#5C3D2E", "#C8A98E", 1.8));
+        ctx.Draw(RenderCommand.DrawText("QUẦY THU NGÂN", 96, 96, UiFont("700 12px"), "#FFF8EE", "center", "middle"));
 
         // Thảm đón khách đứng gọi món bên phải quầy thu ngân
         ctx.Draw(RenderCommand.DrawRoundRect(184, 308, 76, 22, 8, "#E5B49A", "#C48A6D", 1.4));
@@ -379,22 +399,56 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRect(24, 266, 152, 14, "#DFAC7C", "#7C4D2B", 1.6));
         // Máy POS
         ctx.Draw(RenderCommand.DrawRoundRect(116, 238, 42, 28, 5, "#5C3D2E", "#3E271D", 1.6));
-        ctx.Draw(RenderCommand.DrawRoundRect(121, 243, 32, 18, 3, "#A8E6CF"));
+        ctx.Draw(RenderCommand.DrawRoundRect(121, 243, 32, 18, 3, hasUnconfirmedAtCashier ? "#FFF3B0" : "#A8E6CF"));
         ctx.Draw(RenderCommand.DrawRoundRect(131, 264, 12, 6, 2, "#3E271D"));
         // Hộp menu/ống hút mini trên quầy
         ctx.Draw(RenderCommand.DrawRoundRect(36, 246, 24, 20, 4, "#FFFDF9", "#8C5A3C", 1.4));
         ctx.Draw(RenderCommand.DrawLine(44, 246, 42, 236, "#E07A5F", 2.5));
         ctx.Draw(RenderCommand.DrawLine(52, 246, 54, 237, "#7BC47F", 2.5));
 
-        // Bảng tên nhân viên thu ngân trên thân quầy
-        ctx.Draw(RenderCommand.DrawRoundRect(46, 294, 108, 28, 8, "#FFF8EE", "#8C5A3C", 1.4));
-        ctx.Draw(RenderCommand.DrawText(
-            hasCustomerAtCashier ? "Đang nhận đơn" : "Thu ngân",
-            100, 308,
-            UiFont("700 12px"),
-            hasCustomerAtCashier ? "#4D8B52" : "#5C3D2E",
-            "center",
-            "middle"));
+        if (hasUnconfirmedAtCashier)
+        {
+            // Nút "Xác nhận đơn" nổi bật để nhân viên bấm nhận order rồi khách mới về bàn
+            var pulse = 0.5 + 0.5 * Math.Sin(session.ElapsedVisualTime * 7.0);
+            var hovered = ctx.IsHovered(ConfirmOrderHitbox);
+            var fill = hovered ? "#68B66D" : pulse > 0.5 ? "#4D8B52" : "#3E7B43";
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                ConfirmOrderHitbox.X,
+                ConfirmOrderHitbox.Y + 2,
+                ConfirmOrderHitbox.Width,
+                ConfirmOrderHitbox.Height,
+                9,
+                "#2B5930"));
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                ConfirmOrderHitbox.X,
+                ConfirmOrderHitbox.Y,
+                ConfirmOrderHitbox.Width,
+                ConfirmOrderHitbox.Height,
+                9,
+                fill,
+                "#FFF8EE",
+                2.0));
+            ctx.Draw(RenderCommand.DrawText(
+                "✓ Xác nhận đơn",
+                ConfirmOrderHitbox.X + ConfirmOrderHitbox.Width / 2.0,
+                ConfirmOrderHitbox.Y + ConfirmOrderHitbox.Height / 2.0,
+                UiFont("700 12.5px"),
+                "#FFFFFF",
+                "center",
+                "middle"));
+        }
+        else
+        {
+            // Bảng tên nhân viên thu ngân trên thân quầy khi chưa có khách chờ xác nhận
+            ctx.Draw(RenderCommand.DrawRoundRect(46, 294, 108, 28, 8, "#FFF8EE", "#8C5A3C", 1.4));
+            ctx.Draw(RenderCommand.DrawText(
+                "Thu ngân",
+                100, 308,
+                UiFont("700 12px"),
+                "#5C3D2E",
+                "center",
+                "middle"));
+        }
     }
 
     private static void RenderOrderListBoard(RenderContext ctx)
@@ -439,14 +493,16 @@ public sealed partial class CanvasRenderer
             var phaseText = customer.Phase switch
             {
                 CustomerPhase.EnteringCounter => "Vào quầy",
-                CustomerPhase.OrderingAtCounter => "Đang gọi",
+                CustomerPhase.OrderingAtCounter => customer.OrderConfirmed ? "Đã nhận" : "Xác nhận?",
                 CustomerPhase.WalkingToTable => "Ra bàn",
                 CustomerPhase.WaitingToPay => "Tính tiền!",
                 _ => "Chờ món"
             };
+            var needsHighlightBadge = customer.IsWaitingToPay || customer.IsWaitingOrderConfirmation;
             var phaseColor = customer.Phase switch
             {
                 CustomerPhase.WaitingToPay => "#C85A32",
+                CustomerPhase.OrderingAtCounter when !customer.OrderConfirmed => "#C85A32",
                 CustomerPhase.SeatedWaiting => "#4D8B52",
                 _ => "#B86B35"
             };
@@ -457,7 +513,7 @@ public sealed partial class CanvasRenderer
             var badgeY = compact ? rowY + 4.0 : rowY + 6.0;
 
             ctx.Draw(RenderCommand.DrawText($"#{customer.OrderSequence} • Bàn {customer.TableNumber}", 1012, titleY, UiFont(compact ? "700 11px" : "700 12px"), "#5C3D2E", "left", "middle"));
-            ctx.Draw(RenderCommand.DrawRoundRect(1180, badgeY, 68, badgeH, 6, customer.IsWaitingToPay ? "#FFF1E6" : "#FFF8EE", customer.IsWaitingToPay ? "#E69138" : "#DEC3A8", 1));
+            ctx.Draw(RenderCommand.DrawRoundRect(1180, badgeY, 68, badgeH, 6, needsHighlightBadge ? "#FFF1E6" : "#FFF8EE", needsHighlightBadge ? "#E69138" : "#DEC3A8", 1));
             ctx.Draw(RenderCommand.DrawText(phaseText, 1214, badgeY + badgeH / 2, UiFont("700 9.5px"), phaseColor, "center", "middle"));
 
             var itemSummary = customer.IsWaitingToPay
@@ -679,7 +735,7 @@ public sealed partial class CanvasRenderer
             if (ctx.ShouldDraw)
             {
                 var colX = 44.0 + col * 128.0;
-                ctx.Draw(RenderCommand.DrawText(IngredientGroupTitles[col], colX + 59, 436, UiFont("700 13.5px"), "#8C6249", "center", "middle"));
+                ctx.Draw(RenderCommand.DrawText(IngredientGroupTitles[col], colX + 59, 434, UiFont("700 13px"), "#8C6249", "center", "middle"));
             }
 
             var items = MenuCatalog.GetIngredientsForGroup(IngredientGroups[col], ctx.Session.UnlockedMenuItemIds);
@@ -704,9 +760,9 @@ public sealed partial class CanvasRenderer
                 var isHovered = ctx.IsHovered(box);
                 var fill = isSelected ? "#FDE2B8" : isHovered ? "#FAF0E4" : "#FFF8EE";
                 var stroke = isSelected ? "#E07A5F" : "#D7BEA8";
-                ctx.Draw(RenderCommand.DrawRoundRect(box.X, box.Y, box.Width, box.Height, 9, fill, stroke, isSelected ? 2.4 : 1.5));
-                ctx.Draw(RenderCommand.DrawCircle(box.X + 15, box.Y + box.Height / 2, 7.5, ing.Color, ing.AccentColor, 1.5));
-                ctx.Draw(RenderCommand.DrawText(ing.Name, box.X + 29, box.Y + box.Height / 2, UiFont("600 12px"), "#5C3D2E", "left", "middle"));
+                ctx.Draw(RenderCommand.DrawRoundRect(box.X, box.Y, box.Width, box.Height, 8, fill, stroke, isSelected ? 2.2 : 1.4));
+                ctx.Draw(RenderCommand.DrawCircle(box.X + 14, box.Y + box.Height / 2, 6.2, ing.Color, ing.AccentColor, 1.4));
+                ctx.Draw(RenderCommand.DrawText(ing.Name, box.X + 26, box.Y + box.Height / 2, UiFont("600 11.5px"), "#5C3D2E", "left", "middle"));
             }
         }
     }
@@ -755,7 +811,7 @@ public sealed partial class CanvasRenderer
         RenderDrinkSizeBadge(ctx, x + width - 18, y + 14, station.SelectedSize, radius: 10);
 
         string?[] selectedIds = [station.SelectedBaseId, station.SelectedMixId, station.SelectedToppingId];
-        string[] slotLabels = ["Trà", "Nền", "Top"];
+        string[] slotLabels = ["Cốt", "Nền", "Top"];
         for (var i = 0; i < 3; i++)
         {
             var cx = x + 30 + i * 46;
@@ -965,11 +1021,12 @@ public sealed partial class CanvasRenderer
 
         var snacks = MenuCatalog.GetUnlockedSnacksForDevice(config.DeviceType, ctx.Session.UnlockedMenuItemIds);
         var disabled = device.IsCooking || station.IsTrayCapacityBlocked;
+        var compactThree = snacks.Count >= 3;
 
         for (var i = 0; i < snacks.Count; i++)
         {
             var menu = MenuCatalog.GetMenuItem(snacks[i].MenuItemId);
-            var box = GetSnackButtonHitbox(config, i, menu.Id);
+            var box = GetSnackButtonHitbox(config, i, snacks.Count, menu.Id);
             ctx.AddHitbox(box);
             if (!ctx.ShouldDraw)
             {
@@ -980,9 +1037,16 @@ public sealed partial class CanvasRenderer
             var fill = disabled ? "#E8DFD5" : hovered ? "#FDE2B8" : "#FFF8EE";
             var stroke = disabled ? "#B9A99A" : "#D98E1F";
             ctx.Draw(RenderCommand.DrawRoundRect(box.X, box.Y, box.Width, box.Height, 10, fill, stroke, 1.8));
-            RenderMiniSnackIcon(ctx, box.X + 18, box.Y + box.Height / 2 + 2, menu, 0.50);
-            ctx.Draw(RenderCommand.DrawText(menu.Name, box.X + 34, box.Y + 17, UiFont(config.LabelFontSpec), disabled ? "#8C7B6E" : "#5C3D2E", "left", "middle"));
-            ctx.Draw(RenderCommand.DrawText(CurrencyFormatter.FormatShortVnd(menu.Price), box.X + 34, box.Y + 34, UiFont("700 11px"), disabled ? "#9B8B7E" : "#4D8B52", "left", "middle"));
+
+            var iconX = compactThree ? box.X + 14.0 : box.X + 18.0;
+            var iconScale = compactThree ? 0.38 : 0.48;
+            var textX = compactThree ? box.X + 27.0 : box.X + 34.0;
+            var labelText = compactThree ? GetSnackVisual(menu.Id).ShortLabel : menu.Name;
+            var labelFont = compactThree ? "700 10.5px" : "700 10px";
+
+            RenderMiniSnackIcon(ctx, iconX, box.Y + box.Height / 2 + 2, menu, iconScale);
+            ctx.Draw(RenderCommand.DrawText(labelText, textX, box.Y + 17, UiFont(labelFont), disabled ? "#8C7B6E" : "#5C3D2E", "left", "middle"));
+            ctx.Draw(RenderCommand.DrawText(CurrencyFormatter.FormatShortVnd(menu.Price), textX, box.Y + 34, UiFont(compactThree ? "700 10.5px" : "700 11px"), disabled ? "#9B8B7E" : "#4D8B52", "left", "middle"));
         }
 
         if (!ctx.ShouldDraw)

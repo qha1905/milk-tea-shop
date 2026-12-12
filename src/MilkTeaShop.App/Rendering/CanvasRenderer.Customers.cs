@@ -12,7 +12,9 @@ public sealed partial class CanvasRenderer
     {
         SkeweredBalls,
         FriesBox,
-        MixedBowl
+        MixedBowl,
+        SausageSkewer,
+        MangoCup
     }
 
     private sealed record SnackVisualConfig(string ShortLabel, SnackIconShape Shape);
@@ -21,7 +23,9 @@ public sealed partial class CanvasRenderer
     {
         [MenuCatalog.SnackFriedFishBallsId] = new("Cá viên", SnackIconShape.SkeweredBalls),
         [MenuCatalog.SnackCheeseFriesId] = new("Khoai lắc", SnackIconShape.FriesBox),
-        [MenuCatalog.SnackMixedRicePaperId] = new("Bánh tráng", SnackIconShape.MixedBowl)
+        [MenuCatalog.SnackMixedRicePaperId] = new("Bánh tráng", SnackIconShape.MixedBowl),
+        [MenuCatalog.SnackFriedSausageId] = new("Xúc xích", SnackIconShape.SausageSkewer),
+        [MenuCatalog.SnackShakenMangoId] = new("Xoài lắc", SnackIconShape.MangoCup)
     };
 
     private static readonly SnackVisualConfig DefaultSnackVisual = new("Bánh tráng", SnackIconShape.MixedBowl);
@@ -30,7 +34,9 @@ public sealed partial class CanvasRenderer
     {
         [SnackIconShape.SkeweredBalls] = RenderSkeweredBallsDetails,
         [SnackIconShape.FriesBox] = RenderFriesBoxDetails,
-        [SnackIconShape.MixedBowl] = RenderMixedBowlDetails
+        [SnackIconShape.MixedBowl] = RenderMixedBowlDetails,
+        [SnackIconShape.SausageSkewer] = RenderSausageSkewerDetails,
+        [SnackIconShape.MangoCup] = RenderMangoCupDetails
     };
 
     private static SnackVisualConfig GetSnackVisual(string menuItemId) =>
@@ -43,8 +49,13 @@ public sealed partial class CanvasRenderer
         _ => 372.0 + slotIndex * 174.0
     };
 
-    private static Hitbox GetCustomerSlotHitbox(int slotIndex, int tableCount)
+    private static Hitbox GetCustomerSlotHitbox(int slotIndex, int tableCount, CustomerState? customer = null)
     {
+        if (customer is { Phase: CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter })
+        {
+            return new Hitbox(HitboxIds.CustomerSlot(slotIndex), 170, 74, 104, 262);
+        }
+
         var centerX = GetTableCenterX(slotIndex, tableCount);
         var halfW = tableCount switch
         {
@@ -69,7 +80,7 @@ public sealed partial class CanvasRenderer
             }
         }
 
-        // Đăng ký hitbox bàn cho khách đang có và vẽ khách đang ngồi tại bàn hoặc đang di chuyển
+        // Đăng ký hitbox khách và vẽ khách cùng bong bóng tên món trên đầu (cả lúc order tại quầy lẫn ngồi bàn)
         for (var i = 0; i < tableCount; i++)
         {
             var customer = slots[i];
@@ -78,7 +89,7 @@ public sealed partial class CanvasRenderer
                 continue;
             }
 
-            var hitbox = GetCustomerSlotHitbox(i, tableCount);
+            var hitbox = GetCustomerSlotHitbox(i, tableCount, customer);
             ctx.AddHitbox(hitbox);
             if (!ctx.ShouldDraw)
             {
@@ -89,11 +100,11 @@ public sealed partial class CanvasRenderer
             var (cx, cy) = ResolveCustomerPosition(customer, tableX);
             RenderCustomerAvatar(ctx, cx, cy, customer);
 
-            // Khách vào là hiển thị ngay món trên đầu khách (xuyên suốt từ quầy thu ngân tới bàn)
             if (!customer.IsWaitingToPay)
             {
-                var bubbleY = Math.Max(114.0, cy - 118.0);
-                RenderOrderBubble(ctx, cx, bubbleY, customer);
+                var atCashier = customer.Phase is CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter;
+                var bubbleY = atCashier ? 156.0 : Math.Max(112.0, cy - 120.0);
+                RenderOrderBubble(ctx, cx, bubbleY, customer, tableCount);
                 if (customer.Phase == CustomerPhase.SeatedWaiting)
                 {
                     RenderPatienceBar(ctx, cx - 44, bubbleY + 42.0, 88.0, 11.0, customer);
@@ -121,7 +132,7 @@ public sealed partial class CanvasRenderer
             var isHighlighted = customer is not null
                 && ((ctx.Session.ServingInteraction.SelectedSlot is not null || ctx.Session.ServingInteraction.IsDragging)
                     || customer.IsWaitingToPay)
-                && ctx.IsHovered(GetCustomerSlotHitbox(i, tableCount));
+                && ctx.IsHovered(GetCustomerSlotHitbox(i, tableCount, customer));
 
             RenderTableForeground(ctx, tableX, tableWidth, i + 1, customer, isHighlighted);
 
@@ -273,36 +284,65 @@ public sealed partial class CanvasRenderer
         }
     }
 
-    private static void RenderOrderBubble(RenderContext ctx, double cx, double cy, CustomerState customer)
+    private static void RenderOrderBubble(
+        RenderContext ctx,
+        double cx,
+        double cy,
+        CustomerState customer,
+        int tableCount)
     {
         var count = customer.Order.Items.Count;
-        var width = count == 2 ? 148.0 : 94.0;
-        var height = 64.0;
-        var bx = cx - width / 2;
-        var by = cy - height / 2;
+        var atCashier = customer.Phase is CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter;
+        var isCompactSixTable = !atCashier && tableCount >= 6;
+        var width = count == 2
+            ? (atCashier ? 136.0 : tableCount >= 6 ? 112.0 : tableCount == 5 ? 134.0 : 154.0)
+            : (isCompactSixTable ? 96.0 : 104.0);
+        var height = 76.0;
+        var bubbleCx = atCashier && count == 2 ? Math.Min(cx, 218.0) : cx;
+        var bx = bubbleCx - width / 2.0;
+        var by = cy - height / 2.0;
 
-        ctx.Draw(RenderCommand.DrawRoundRect(bx, by, width, height, 14, "#FFFFFF", "#C8A98E", 2));
+        var waitingConfirm = customer.IsWaitingOrderConfirmation;
+        var bubbleFill = waitingConfirm ? "#FFFDF5" : "#FFFFFF";
+        var bubbleStroke = waitingConfirm ? "#E07A5F" : "#C8A98E";
+        ctx.Draw(RenderCommand.DrawRoundRect(bx, by, width, height, 14, bubbleFill, bubbleStroke, waitingConfirm ? 2.6 : 2.0));
+
+        var iconScale = count == 2 && isCompactSixTable ? 0.48 : 0.54;
+        var nameFont = count == 2 && isCompactSixTable
+            ? "700 9px"
+            : count == 2 && (tableCount == 5 || atCashier)
+                ? "700 9.5px"
+                : "700 10.5px";
 
         for (var i = 0; i < count; i++)
         {
             var item = customer.Order.Items[i];
             var menu = MenuCatalog.GetMenuItem(item.MenuItemId);
-            var itemCx = count == 1 ? cx : bx + 39 + i * 70;
-            var itemCy = cy + 2;
+            var itemCx = count == 1 ? bubbleCx : bx + width * (i == 0 ? 0.25 : 0.75);
+            var itemCy = by + 27.0;
 
-            RenderMiniMenuItemIcon(ctx, itemCx, itemCy, menu, 0.62);
+            RenderMiniMenuItemIcon(ctx, itemCx, itemCy, menu, iconScale);
 
             if (item.DrinkSize is { } size)
             {
-                RenderDrinkSizeBadge(ctx, itemCx - 17, itemCy - 14, size, radius: 9.5);
+                var badgeOffsetX = count == 2 && isCompactSixTable ? 14.0 : 16.5;
+                RenderDrinkSizeBadge(ctx, itemCx - badgeOffsetX, itemCy - 12.0, size, radius: count == 2 && isCompactSixTable ? 8.0 : 9.0);
             }
 
             if (item.IsCompleted)
             {
-                ctx.Draw(RenderCommand.DrawCircle(itemCx + 15, itemCy - 14, 9, "#4CAF50", "#FFFFFF", 1.5));
-                ctx.Draw(RenderCommand.DrawLine(itemCx + 11, itemCy - 14, itemCx + 14, itemCy - 11, "#FFFFFF", 2.2));
-                ctx.Draw(RenderCommand.DrawLine(itemCx + 14, itemCy - 11, itemCx + 19, itemCy - 17, "#FFFFFF", 2.2));
+                ctx.Draw(RenderCommand.DrawCircle(itemCx + 15, itemCy - 12, 9, "#4CAF50", "#FFFFFF", 1.5));
+                ctx.Draw(RenderCommand.DrawLine(itemCx + 11.2, itemCy - 12, itemCx + 14.2, itemCy - 9.0, "#FFFFFF", 2.1));
+                ctx.Draw(RenderCommand.DrawLine(itemCx + 14.2, itemCy - 9.0, itemCx + 19.0, itemCy - 15.0, "#FFFFFF", 2.1));
             }
+
+            // Nhãn tên món gọn phía dưới icon (hiển thị cả lúc order tại quầy lẫn lúc ngồi bàn)
+            var pillW = count == 1 ? width - 12.0 : width / 2.0 - 5.0;
+            var pillFill = item.IsCompleted ? "#E8F5E9" : "#FAF0E4";
+            var textColor = item.IsCompleted ? "#3B6E4C" : "#5C3D2E";
+            var shortName = MenuCatalog.GetShortItemName(item.MenuItemId);
+            ctx.Draw(RenderCommand.DrawRoundRect(itemCx - pillW / 2.0, by + 51.0, pillW, 18.0, 6, pillFill));
+            ctx.Draw(RenderCommand.DrawText(shortName, itemCx, by + 60.0, UiFont(nameFont), textColor, "center", "middle"));
         }
     }
 
@@ -326,7 +366,7 @@ public sealed partial class CanvasRenderer
             MenuCatalog.GetDrinkSizeCode(size),
             cx,
             cy + 0.5,
-            UiFont(radius >= 10.5 ? "700 11px" : "700 10px"),
+            UiFont(radius >= 10.5 ? "700 11px" : radius >= 9.0 ? "700 9.5px" : "700 8.5px"),
             textColor,
             "center",
             "middle"));
@@ -387,16 +427,53 @@ public sealed partial class CanvasRenderer
     {
         var cupW = 28 * scale;
         var cupH = 36 * scale;
+        var cupLeft = cx - cupW / 2;
+        var cupTop = cy - cupH / 2 + 4 * scale;
+
         ctx.Draw(RenderCommand.DrawLine(
             cx + 4 * scale, cy - 10 * scale,
             cx + 11 * scale, cy - 28 * scale,
             menu.AccentColor, Math.Max(2, 4 * scale)));
         ctx.Draw(RenderCommand.DrawRoundRect(
-            cx - cupW / 2, cy - cupH / 2 + 4 * scale,
+            cupLeft, cupTop,
             cupW, cupH, 6 * scale,
             menu.PrimaryColor, "#5C3D2E", 1.8));
+
+        if (menu.Id == MenuCatalog.DrinkMilkCoffeeId)
+        {
+            // Lớp sữa đặc sánh béo dưới đáy ly cà phê sữa đá + đá viên
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                cupLeft + 2 * scale, cupTop + cupH * 0.62,
+                cupW - 4 * scale, cupH * 0.34, 4 * scale,
+                "#F7E6C4", alpha: 0.92));
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                cx - 7 * scale, cupTop + 7 * scale,
+                7 * scale, 7 * scale, 1.5 * scale,
+                "#E3F2FD", alpha: 0.72));
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                cx + 1 * scale, cupTop + 10 * scale,
+                6.5 * scale, 6.5 * scale, 1.5 * scale,
+                "#E3F2FD", alpha: 0.68));
+        }
+        else if (menu.Id == MenuCatalog.DrinkBlackCoffeeId)
+        {
+            // Lớp crema nâu ấm + đá viên trong suốt cho cà phê đen đá
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                cupLeft + 2 * scale, cupTop + 5 * scale,
+                cupW - 4 * scale, 6 * scale, 2 * scale,
+                "#8A5230", alpha: 0.75));
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                cx - 6 * scale, cupTop + 10 * scale,
+                7 * scale, 7 * scale, 1.5 * scale,
+                "#D7F0FC", alpha: 0.62));
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                cx + 2 * scale, cupTop + 15 * scale,
+                6 * scale, 6 * scale, 1.5 * scale,
+                "#D7F0FC", alpha: 0.56));
+        }
+
         ctx.Draw(RenderCommand.DrawRoundRect(
-            cx - cupW / 2 - 2 * scale, cy - cupH / 2,
+            cupLeft - 2 * scale, cy - cupH / 2,
             cupW + 4 * scale, 9 * scale, 4 * scale,
             menu.SecondaryColor, "#5C3D2E", 1.5));
     }
@@ -476,5 +553,60 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawCircle(cx - 7 * scale, cy - 5 * scale, 4.2 * scale, menu.AccentColor));
         ctx.Draw(RenderCommand.DrawCircle(cx + 7 * scale, cy - 6 * scale, 4 * scale, "#FFFDF9", "#D7BEA8", 1));
         ctx.Draw(RenderCommand.DrawCircle(cx + 1 * scale, cy - 9 * scale, 3.5 * scale, "#D9534F"));
+    }
+
+    private static void RenderSausageSkewerDetails(
+        RenderContext ctx,
+        double cx,
+        double cy,
+        MenuItemDefinition menu,
+        double scale)
+    {
+        // Que xiên gỗ + xúc xích chiên khứa giòn kèm sốt
+        ctx.Draw(RenderCommand.DrawLine(
+            cx - 15 * scale, cy + 5 * scale,
+            cx + 15 * scale, cy - 15 * scale,
+            "#8C5A3C", Math.Max(1.5, 2.4 * scale)));
+        ctx.Draw(RenderCommand.DrawRoundRect(
+            cx - 14 * scale, cy - 13 * scale,
+            28 * scale, 13 * scale, 6.5 * scale,
+            menu.PrimaryColor, "#7C2D1B", 1.5));
+        // Vết khứa giòn trên thân xúc xích
+        ctx.Draw(RenderCommand.DrawLine(cx - 6 * scale, cy - 11 * scale, cx - 3 * scale, cy - 2 * scale, "#7C2D1B", Math.Max(1.2, 1.8 * scale)));
+        ctx.Draw(RenderCommand.DrawLine(cx + 1 * scale, cy - 11 * scale, cx + 4 * scale, cy - 2 * scale, "#7C2D1B", Math.Max(1.2, 1.8 * scale)));
+        ctx.Draw(RenderCommand.DrawLine(cx + 8 * scale, cy - 11 * scale, cx + 10 * scale, cy - 3 * scale, "#7C2D1B", Math.Max(1.2, 1.8 * scale)));
+        // Vệt sốt vàng/tương ớt bắt mắt
+        ctx.Draw(RenderCommand.DrawCircle(cx - 8 * scale, cy - 7 * scale, 2.2 * scale, "#FFE082"));
+        ctx.Draw(RenderCommand.DrawCircle(cx, cy - 6 * scale, 2.2 * scale, "#FFE082"));
+        ctx.Draw(RenderCommand.DrawCircle(cx + 8 * scale, cy - 7 * scale, 2.2 * scale, "#FFE082"));
+    }
+
+    private static void RenderMangoCupDetails(
+        RenderContext ctx,
+        double cx,
+        double cy,
+        MenuItemDefinition menu,
+        double scale)
+    {
+        // Miếng xoài lắc vàng giòn trong ly + chấm muối ớt đỏ
+        (double Dx, double Dy, double W, double H)[] slices =
+        [
+            (-11, -15, 7, 17),
+            (-3, -18, 7.5, 20),
+            (5, -14, 7, 16)
+        ];
+        foreach (var (dx, dy, w, h) in slices)
+        {
+            ctx.Draw(RenderCommand.DrawRoundRect(
+                cx + dx * scale, cy + dy * scale,
+                w * scale, h * scale, 3 * scale,
+                menu.PrimaryColor, "#B8860B", 1.3));
+        }
+
+        // Hạt muối ớt Tây Ninh & viền xanh lá xoài non
+        ctx.Draw(RenderCommand.DrawCircle(cx - 7 * scale, cy - 8 * scale, 2.1 * scale, menu.AccentColor));
+        ctx.Draw(RenderCommand.DrawCircle(cx + 1 * scale, cy - 11 * scale, 2.3 * scale, menu.AccentColor));
+        ctx.Draw(RenderCommand.DrawCircle(cx + 8 * scale, cy - 7 * scale, 2.0 * scale, menu.AccentColor));
+        ctx.Draw(RenderCommand.DrawCircle(cx - 1 * scale, cy - 4 * scale, 2.0 * scale, "#68B66D"));
     }
 }

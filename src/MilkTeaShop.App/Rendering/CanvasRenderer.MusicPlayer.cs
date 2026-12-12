@@ -22,7 +22,7 @@ public sealed partial class CanvasRenderer
             ctx.Draw(RenderCommand.DrawRect(0, 0, GameConstants.LogicalWidth, GameConstants.LogicalHeight, "#2B1B14", alpha: 0.60));
             ctx.Draw(RenderCommand.DrawRoundRect(300, 96, 680, 514, 24, "#FFFDF9", "#DEC3A8", 3));
             ctx.Draw(RenderCommand.DrawRoundRect(300, 96, 680, 62, 24, "#5C3D2E", "#5C3D2E", 1));
-            ctx.Draw(RenderCommand.DrawText("Máy Phát Nhạc Lo-fi Quán", 640, 127, UiFont("700 22px"), "#FFF8EE", "center", "middle"));
+            ctx.Draw(RenderCommand.DrawText("Nhạc Nền Quán • Lofi Viral TikTok", 640, 127, UiFont("700 22px"), "#FFF8EE", "center", "middle"));
 
             // Khung đang phát (Now Playing + Đĩa than xoay + Equalizer)
             ctx.Draw(RenderCommand.DrawRoundRect(336, 170, 608, 68, 16, "#FAF3EA", activeTrack.AccentColor, 2));

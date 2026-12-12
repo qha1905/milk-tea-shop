@@ -74,16 +74,26 @@ public class DrinkServingTests
         Assert.Equal(1.0, firstCustomer.EnterProgress, precision: 2);
         var batch = engine.Render();
         Assert.Contains(batch.Hitboxes, h => h.Id == HitboxIds.CustomerSlot(firstCustomer.SlotIndex));
+        Assert.Contains(batch.Hitboxes, h => h.Id == HitboxIds.ConfirmOrderButton);
 
-        // Khách thứ 2 xuất hiện ở mốc 9.0s sau khách 1 (còn 8.5s nữa)
-        AdvanceSeconds(engine, 8.4);
+        // Bấm Xác nhận đơn để khách 1 về bàn, mở trống Quầy Thu Ngân đón khách 2 ở mốc 9.0s
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+
+        // Khách thứ 2 xuất hiện ở mốc 9.0s sau khách 1 (còn ~8.47s nữa)
+        AdvanceSeconds(engine, 8.35);
         Assert.Equal(1, engine.Session.CustomerSlots.Count(c => c != null));
-        AdvanceSeconds(engine, 0.1);
+        AdvanceSeconds(engine, 0.2);
         Assert.Equal(2, engine.Session.CustomerSlots.Count(c => c != null));
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
 
-        // Tiếp tục thêm 18s -> tối đa 4 slot (không vượt quá 4)
-        AdvanceSeconds(engine, 18.0);
+        // Khách 3 & 4 lần lượt xuất hiện mỗi 9s, tối đa 4 bàn (không vượt quá 4)
+        AdvanceSeconds(engine, 9.0);
+        Assert.Equal(3, engine.Session.CustomerSlots.Count(c => c != null));
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+
+        AdvanceSeconds(engine, 9.0);
         Assert.Equal(4, engine.Session.CustomerSlots.Count(c => c != null));
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
 
         AdvanceSeconds(engine, 10.0);
         Assert.Equal(4, engine.Session.CustomerSlots.Count(c => c != null));
@@ -100,8 +110,11 @@ public class DrinkServingTests
         Assert.Equal(2, customer.Order.Items.Count);
         Assert.Equal(PatienceLevel.Green, customer.PatienceLevel);
 
-        // Chờ khách đặt món tại quầy (0.4 + 0.55) và đi ra bàn ngồi (0.60) = 1.55s
-        AdvanceSeconds(engine, 1.55, step: 0.05);
+        // Khách dừng ở Quầy Thu Ngân cho đến khi nhân viên bấm Xác nhận đơn -> đi ra bàn ngồi (0.60s)
+        AdvanceSeconds(engine, 0.5, step: 0.05);
+        Assert.Equal(CustomerPhase.OrderingAtCounter, customer.Phase);
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+        AdvanceSeconds(engine, 0.568, step: 0.008);
         Assert.Equal(CustomerPhase.SeatedWaiting, customer.Phase);
 
         var greenBatch = engine.Render();
@@ -314,9 +327,10 @@ public class DrinkServingTests
         var engine2 = CreateStartedEngine(new FakeRandomSource(doubleValue: 0.5, intValue: 1));
         AdvanceSeconds(engine2, 1.5);
         var customer2 = Assert.Single(engine2.Session.CustomerSlots, c => c != null)!;
+        ClickHitbox(engine2, HitboxIds.ConfirmOrderButton);
 
-        // Chờ khách ra bàn (1.55s) + 14s để PatienceRatio < 0.60 (còn <= 16/30 = 53.3%)
-        AdvanceSeconds(engine2, 15.6);
+        // Chờ khách đi ra bàn (0.60s) + 14s để PatienceRatio < 0.60 (còn <= 16/30 = 53.3%)
+        AdvanceSeconds(engine2, 15.0);
         Assert.True(customer2.PatienceRatio < 0.60);
 
         ClickHitbox(engine2, HitboxIds.DrinkSize(DrinkSize.Medium));
@@ -515,11 +529,12 @@ public class DrinkServingTests
         var customer1 = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(2, customer1.Order.Items.Count);
         Assert.Equal(33.12, customer1.MaxPatience, precision: 2);
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
 
         // Khách thứ 2 xuất hiện sau 7.8s
-        AdvanceSeconds(engine, 7.7);
+        AdvanceSeconds(engine, 7.65);
         Assert.Equal(1, engine.Session.CustomerSlots.Count(c => c != null));
-        AdvanceSeconds(engine, 0.1);
+        AdvanceSeconds(engine, 0.2);
         Assert.Equal(2, engine.Session.CustomerSlots.Count(c => c != null));
 
         // Tốc độ pha với DrinkSpeedUpgradeLevel = 1 là 1.87s

@@ -28,6 +28,8 @@ public static class GameConstants
     public const double FriedFishBallsDurationSeconds = 3.0;
     public const double MixedRicePaperDurationSeconds = 2.5;
     public const double CheeseFriesDurationSeconds = 3.2;
+    public const double FriedSausageDurationSeconds = 2.8;
+    public const double ShakenMangoDurationSeconds = 2.2;
     public const double TipThresholdRatio = 0.60;
     public const double TipRate = 0.25;
 

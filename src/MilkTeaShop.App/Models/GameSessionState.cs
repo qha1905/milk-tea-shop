@@ -22,6 +22,12 @@ public sealed class GameSessionState
     public int CustomersLost { get; set; }
     public int DayRevenue { get; set; }
     public bool IsMuted { get; set; }
+
+    /// <summary>
+    /// Tự xác nhận đơn khi khách gọi xong (dùng cho kiểm thử/trợ năng). Mặc định tắt: người chơi phải bấm Xác nhận đơn.
+    /// </summary>
+    public bool AutoConfirmOrders { get; set; }
+
     public string ActiveMusicTrackId { get; set; } = LofiMusicCatalog.DefaultTrackId;
     public bool IsMusicPlaying { get; set; } = true;
 
@@ -54,6 +60,12 @@ public sealed class GameSessionState
 
     public bool HasCustomerAtCashier =>
         CustomerSlots.Any(c => c is { Phase: CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter });
+
+    public CustomerState? GetCustomerWaitingConfirmation() =>
+        CustomerSlots.FirstOrDefault(c => c is { IsWaitingOrderConfirmation: true });
+
+    public bool HasCustomerWaitingConfirmation =>
+        GetCustomerWaitingConfirmation() is not null;
 
     public IReadOnlyList<CustomerState> GetActiveOrderQueue() =>
         CustomerSlots

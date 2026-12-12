@@ -85,7 +85,8 @@ public class SnackStationTests
         Assert.Equal(MenuCatalog.DrinkPearlMilkTeaId, customer1.Order.Items[0].MenuItemId);
         Assert.Equal(MenuCatalog.SnackFriedFishBallsId, customer1.Order.Items[1].MenuItemId);
 
-        // Khách 2 xuất hiện sau 9.0s gọi Bánh tráng trộn
+        // Nhân viên xác nhận đơn tại quầy -> khách 1 ra bàn, khách 2 xuất hiện sau 9.0s gọi Bánh tráng trộn
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
         AdvanceSeconds(engine, 9.0);
         var customers = engine.Session.CustomerSlots.Where(c => c != null).ToList();
         Assert.Equal(2, customers.Count);

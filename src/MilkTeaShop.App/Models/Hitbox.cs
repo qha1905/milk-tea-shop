@@ -18,6 +18,7 @@ public static class HitboxIds
     public const string MuteButton = "hud_mute";
     public const string PauseButton = "hud_pause";
     public const string CloseShopButton = "serving_close_shop";
+    public const string ConfirmOrderButton = "cashier_confirm_order";
     public const string ResumeButton = "pause_resume";
     public const string BackToMenuButton = "pause_menu";
     public const string CloseRecipeBookButton = "recipe_book_close";

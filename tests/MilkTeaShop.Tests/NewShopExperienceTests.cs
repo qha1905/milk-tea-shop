@@ -152,6 +152,14 @@ public class NewShopExperienceTests
         Assert.Equal(MenuCatalog.DrinkPearlMilkTeaId, guidedCustomer.Order.Items[0].MenuItemId);
         Assert.Equal(DrinkSize.Medium, guidedCustomer.Order.Items[0].DrinkSize);
 
+        // Bước 1b: Khách gọi món tại Quầy Thu Ngân -> đánh dấu bấm "Xác nhận đơn!" để khách về Bàn 1
+        Assert.Equal(GuidedTutorialStep.ConfirmCustomerOrder, engine.Session.GuidedTutorial.Step);
+        var confirmCueBatch = engine.Render();
+        Assert.Contains(confirmCueBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Xác nhận đơn!");
+        Assert.Contains(confirmCueBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa");
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+        Assert.True(guidedCustomer.OrderConfirmed);
+
         // Bước 2a: Đánh dấu chọn Trà Đen
         Assert.Equal(GuidedTutorialStep.SelectBaseIngredient, engine.Session.GuidedTutorial.Step);
         Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn Trà Đen");
@@ -363,18 +371,35 @@ public class NewShopExperienceTests
         Assert.Equal(customer.MaxPatience, customer.Patience, precision: 4);
 
         var orderingBatch = engine.Render();
-        Assert.Contains(orderingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Đang nhận đơn");
+        Assert.Contains(orderingBatch.Hitboxes, h => h.Id == HitboxIds.ConfirmOrderButton);
+        Assert.Contains(orderingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "✓ Xác nhận đơn");
+        Assert.Contains(orderingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Xác nhận?");
         Assert.Contains(orderingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "#1 • Bàn 3");
         Assert.Contains(orderingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa [M] + Cá viên");
+        // Tên từng món hiển thị trực tiếp trong bong bóng trên đầu khách lúc order tại quầy
+        Assert.Contains(orderingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa" && c.X < 300);
+        Assert.Contains(orderingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cá viên" && c.X < 300);
 
-        // Khách rời quầy đi ra Bàn 3 (WalkingToTable -> SeatedWaiting)
-        AdvanceSeconds(engine, 0.55);
+        // Chưa bấm Xác nhận đơn -> khách vẫn đứng chờ tại Quầy Thu Ngân (không tự đi ra bàn, không giảm kiên nhẫn)
+        AdvanceSeconds(engine, 2.5);
+        Assert.Equal(CustomerPhase.OrderingAtCounter, customer.Phase);
+        Assert.False(customer.OrderConfirmed);
+        Assert.Equal(customer.MaxPatience, customer.Patience, precision: 4);
+
+        // Nhân viên bấm "✓ Xác nhận đơn" -> khách lập tức di chuyển về Bàn 3 (WalkingToTable -> SeatedWaiting)
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+        Assert.True(customer.OrderConfirmed);
         Assert.Equal(CustomerPhase.WalkingToTable, customer.Phase);
         Assert.False(engine.Session.HasCustomerAtCashier);
 
         AdvanceSeconds(engine, 0.70);
         Assert.Equal(CustomerPhase.SeatedWaiting, customer.Phase);
         Assert.True(customer.Patience < customer.MaxPatience);
+
+        // Khi ngồi tại Bàn 3: tên món vẫn hiển thị rõ trên đầu khách tại bàn
+        var seatedBatch = engine.Render();
+        Assert.Contains(seatedBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa" && c.X > 600);
+        Assert.Contains(seatedBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cá viên" && c.X > 600);
 
         // Khi bếp đang nấu ăn vặt: nhân viên bếp chuyển trạng thái "Đang chế biến..."
         ClickHitbox(engine, HitboxIds.SnackButton(MenuCatalog.SnackFriedFishBallsId));
@@ -478,7 +503,8 @@ public class NewShopExperienceTests
         Assert.Equal(GameState.MusicPlayer, engine.State);
 
         var musicBatch = engine.Render();
-        Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Máy Phát Nhạc Lo-fi Quán");
+        Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Nhạc Nền Quán • Lofi Viral TikTok");
+        Assert.Equal(4, LofiMusicCatalog.AllTracks.Count);
         foreach (var track in LofiMusicCatalog.AllTracks)
         {
             Assert.Contains(musicBatch.Hitboxes, h => h.Id == HitboxIds.MusicTrack(track.Id));
@@ -489,9 +515,9 @@ public class NewShopExperienceTests
         AdvanceSeconds(engine, 3.0);
         Assert.Equal(timeBefore, engine.Session.TimeRemaining, precision: 5);
 
-        // Chọn bản "Sài Gòn Mưa Phùn" -> lưu vào save
-        ClickHitbox(engine, HitboxIds.MusicTrack(LofiMusicCatalog.SaigonRainId));
-        Assert.Equal(LofiMusicCatalog.SaigonRainId, engine.Session.ActiveMusicTrackId);
+        // Chọn bản "Từng Ngày Yêu Em (Lofi)" -> lưu vào save
+        ClickHitbox(engine, HitboxIds.MusicTrack(LofiMusicCatalog.TungNgayYeuEmId));
+        Assert.Equal(LofiMusicCatalog.TungNgayYeuEmId, engine.Session.ActiveMusicTrackId);
         Assert.True(engine.Session.IsMusicPlaying);
 
         // Bấm Tạm dừng nhạc nền -> chuyển sang false
@@ -505,7 +531,7 @@ public class NewShopExperienceTests
         // Tải lại từ storage -> khôi phục đúng bản nhạc & trạng thái phát
         var reloaded = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
         ClickHitbox(reloaded, HitboxIds.ContinueButton);
-        Assert.Equal(LofiMusicCatalog.SaigonRainId, reloaded.Session.ActiveMusicTrackId);
+        Assert.Equal(LofiMusicCatalog.TungNgayYeuEmId, reloaded.Session.ActiveMusicTrackId);
         Assert.False(reloaded.Session.IsMusicPlaying);
     }
 
@@ -615,5 +641,115 @@ public class NewShopExperienceTests
         ClickHitbox(reloaded, HitboxIds.ContinueButton);
         Assert.Equal(2, reloaded.Session.ShopExpansionLevel);
         Assert.Equal(6, reloaded.Session.ActiveCustomerSlotCount);
+    }
+
+    [Fact]
+    public void NewMenuItems_BlackCoffeeMilkCoffeeFriedSausageAndShakenMango_CanBePreparedServedAndShownInRecipeBook()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        // 1. Pha Cà phê đen đá (Cà Phê + Đường Đen + Đá Viên) -> quầy ly slot 0
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngCoffeeId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBrownSugarId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngIceCubeId));
+        ClickHitbox(engine, HitboxIds.BrewDrinkButton);
+        AdvanceSeconds(engine, 2.3);
+        Assert.Equal(MenuCatalog.DrinkBlackCoffeeId, engine.Session.DrinkStation.DrinkCounterSlots[0]);
+
+        // 2. Pha Cà phê sữa đá (Cà Phê + Sữa Đặc + Đá Viên) Size M -> quầy ly slot 1
+        ClickHitbox(engine, HitboxIds.DrinkSize(DrinkSize.Medium));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngCoffeeId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngCondensedMilkId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngIceCubeId));
+        ClickHitbox(engine, HitboxIds.BrewDrinkButton);
+        AdvanceSeconds(engine, 2.3);
+        Assert.Equal(MenuCatalog.DrinkMilkCoffeeId, engine.Session.DrinkStation.DrinkCounterSlots[1]);
+        Assert.Equal(DrinkSize.Medium, engine.Session.DrinkStation.DrinkCounterSizes[1]);
+
+        // 3. Chế biến song song Xúc xích chiên (Bếp Chiên 2.8s) và Xoài lắc muối ớt (Quầy Trộn 2.2s)
+        ClickHitbox(engine, HitboxIds.SnackButton(MenuCatalog.SnackFriedSausageId));
+        ClickHitbox(engine, HitboxIds.SnackButton(MenuCatalog.SnackShakenMangoId));
+        Assert.True(engine.Session.SnackStation.Fryer.IsCooking);
+        Assert.True(engine.Session.SnackStation.Mixer.IsCooking);
+
+        AdvanceSeconds(engine, 2.3);
+        Assert.Contains(MenuCatalog.SnackShakenMangoId, engine.Session.SnackStation.WarmingTraySlots);
+        Assert.True(engine.Session.SnackStation.Fryer.IsCooking);
+
+        AdvanceSeconds(engine, 0.7);
+        Assert.Contains(MenuCatalog.SnackFriedSausageId, engine.Session.SnackStation.WarmingTraySlots);
+
+        // 4. Mở Sổ Công Thức -> hiển thị đủ 4 món mới + thành phần
+        ClickHitbox(engine, HitboxIds.RecipeBookButton);
+        var recipeBatch = engine.Render();
+        Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cà phê đen đá");
+        Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cà phê sữa đá");
+        Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Xúc xích chiên");
+        Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Xoài lắc muối ớt");
+        ClickHitbox(engine, HitboxIds.CloseRecipeBookButton);
+
+        // 5. Khi mở khóa toàn bộ 10 món (4 hàng nguyên liệu & 3 nút Bếp Chiên): mọi hitbox không chồng lấn và nằm trong 1280x720
+        engine.Session.UnlockedMenuItemIds.Add(MenuCatalog.DrinkMatchaCheeseId);
+        engine.Session.UnlockedMenuItemIds.Add(MenuCatalog.SnackCheeseFriesId);
+        var fullBatch = engine.Render();
+
+        var ingredientBoxes = fullBatch.Hitboxes.Where(h => h.Id.StartsWith(HitboxIds.IngredientPrefix, StringComparison.Ordinal)).ToList();
+        var sizeBoxes = fullBatch.Hitboxes.Where(h => h.Id.StartsWith(HitboxIds.DrinkSizePrefix, StringComparison.Ordinal)).ToList();
+        var fryerBoxes = fullBatch.Hitboxes
+            .Where(h => h.Id is "snack_cook_ca_vien_chien" or "snack_cook_xuc_xich_chien" or "snack_cook_khoai_tay_lac_pho_mai")
+            .ToList();
+
+        Assert.Equal(12, ingredientBoxes.Count);
+        Assert.Equal(3, fryerBoxes.Count);
+        Assert.All(ingredientBoxes, box => Assert.All(sizeBoxes, sBox => Assert.True(box.Y + box.Height < sBox.Y)));
+        for (var i = 0; i < fryerBoxes.Count; i++)
+        {
+            Assert.True(fryerBoxes[i].X >= 666 && fryerBoxes[i].X + fryerBoxes[i].Width <= 964);
+            for (var j = i + 1; j < fryerBoxes.Count; j++)
+            {
+                var a = fryerBoxes[i];
+                var b = fryerBoxes[j];
+                Assert.True(a.X + a.Width <= b.X || b.X + b.Width <= a.X);
+            }
+        }
+    }
+
+    [Fact]
+    public void CashierManualOrderConfirmation_CanConfirmByClickingOrderingCustomer_AndShowsNewMenuNamesOnHead()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+
+        // Đơn 2 món (< 0.20): Bàn 2 (slot 1), món 1 = Cà phê sữa đá (idx 5) Size S (idx 0), món 2 = Xoài lắc muối ớt (idx 7)
+        var engine = new GameEngine(new SequenceRandomSource([0.1, 0.5], [1, 5, 0, 7, 0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        AdvanceSeconds(engine, 2.0);
+        var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        Assert.Equal(CustomerPhase.OrderingAtCounter, customer.Phase);
+        Assert.False(customer.OrderConfirmed);
+        Assert.Equal(MenuCatalog.DrinkMilkCoffeeId, customer.Order.Items[0].MenuItemId);
+        Assert.Equal(MenuCatalog.SnackShakenMangoId, customer.Order.Items[1].MenuItemId);
+
+        // Bong bóng trên đầu khách tại quầy hiện rõ tên ngắn "CF Sữa" & "Xoài lắc"
+        var atCounterBatch = engine.Render();
+        Assert.Contains(atCounterBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "CF Sữa" && c.X < 300);
+        Assert.Contains(atCounterBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Xoài lắc" && c.X < 300);
+
+        // Bấm trực tiếp vào khách đang đứng order tại quầy (khi tay rỗng) cũng xác nhận đơn và cho khách về Bàn 2
+        ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+        Assert.True(customer.OrderConfirmed);
+        Assert.Equal(CustomerPhase.WalkingToTable, customer.Phase);
+
+        AdvanceSeconds(engine, 0.7);
+        Assert.Equal(CustomerPhase.SeatedWaiting, customer.Phase);
+
+        // Khi ngồi ở Bàn 2: bong bóng trên đầu vẫn hiện rõ "CF Sữa" & "Xoài lắc"
+        var atTableBatch = engine.Render();
+        Assert.Contains(atTableBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "CF Sữa" && c.X > 400);
+        Assert.Contains(atTableBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Xoài lắc" && c.X > 400);
     }
 }
