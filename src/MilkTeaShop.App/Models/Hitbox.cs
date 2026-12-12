@@ -20,12 +20,44 @@ public static class HitboxIds
     public const string RetryDayButton = "gameover_retry_day";
     public const string RestartRunButton = "gameover_restart";
 
-    public static string CustomerSlot(int slotIndex) => $"customer_slot_{slotIndex}";
-    public static string Ingredient(string ingredientId) => $"ingredient_{ingredientId}";
-    public static string DrinkCounterSlot(int slotIndex) => $"drink_counter_{slotIndex}";
-    public static string SnackButton(string menuItemId) => $"snack_cook_{menuItemId}";
-    public static string WarmingTraySlot(int slotIndex) => $"warming_tray_{slotIndex}";
-    public static string UpgradeButton(string upgradeId) => $"shop_upgrade_{upgradeId}";
+    public const string CustomerSlotPrefix = "customer_slot_";
+    public const string IngredientPrefix = "ingredient_";
+    public const string DrinkCounterSlotPrefix = "drink_counter_";
+    public const string SnackButtonPrefix = "snack_cook_";
+    public const string WarmingTraySlotPrefix = "warming_tray_";
+    public const string UpgradeButtonPrefix = "shop_upgrade_";
+
+    public static string CustomerSlot(int slotIndex) => $"{CustomerSlotPrefix}{slotIndex}";
+    public static string Ingredient(string ingredientId) => $"{IngredientPrefix}{ingredientId}";
+    public static string DrinkCounterSlot(int slotIndex) => $"{DrinkCounterSlotPrefix}{slotIndex}";
+    public static string SnackButton(string menuItemId) => $"{SnackButtonPrefix}{menuItemId}";
+    public static string WarmingTraySlot(int slotIndex) => $"{WarmingTraySlotPrefix}{slotIndex}";
+    public static string UpgradeButton(string upgradeId) => $"{UpgradeButtonPrefix}{upgradeId}";
+
+    /// <summary>
+    /// Phân tích chỉ số nguyên ở cuối mã hitbox theo tiền tố cho trước.
+    /// </summary>
+    public static bool TryParseIndex(string hitboxId, string prefix, out int index)
+    {
+        index = -1;
+        return hitboxId.StartsWith(prefix, StringComparison.Ordinal)
+               && int.TryParse(hitboxId.AsSpan(prefix.Length), out index);
+    }
+
+    /// <summary>
+    /// Phân tích phần hậu tố định danh ở cuối mã hitbox theo tiền tố cho trước.
+    /// </summary>
+    public static bool TryParseSuffix(string hitboxId, string prefix, out string suffix)
+    {
+        if (hitboxId.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            suffix = hitboxId[prefix.Length..];
+            return suffix.Length > 0;
+        }
+
+        suffix = string.Empty;
+        return false;
+    }
 }
 
 /// <summary>

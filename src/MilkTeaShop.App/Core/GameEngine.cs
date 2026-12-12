@@ -234,7 +234,7 @@ public sealed class GameEngine
     private void TransitionToShop()
     {
         Session.TimeRemaining = 0;
-        ClearActiveSelections();
+        Session.ClearActiveSelections();
         State = GameState.Shop;
         _pendingSounds.Add(SoundEvent.DayComplete);
     }
@@ -242,15 +242,8 @@ public sealed class GameEngine
     private void TransitionToGameOver()
     {
         Session.Reputation = 0;
-        ClearActiveSelections();
+        Session.ClearActiveSelections();
         State = GameState.GameOver;
-    }
-
-    private void ClearActiveSelections()
-    {
-        Session.ServingInteraction.Reset();
-        Session.DrinkStation.SelectedCounterSlot = null;
-        Session.SnackStation.SelectedTraySlot = null;
     }
 
     private void HandleGameOverInput(InputState input)

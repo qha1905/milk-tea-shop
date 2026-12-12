@@ -31,9 +31,8 @@ public sealed class ShopPhaseSystem
                 return true;
             }
 
-            if (hitbox.Id.StartsWith("shop_upgrade_", StringComparison.Ordinal))
+            if (HitboxIds.TryParseSuffix(hitbox.Id, HitboxIds.UpgradeButtonPrefix, out var upgradeId))
             {
-                var upgradeId = hitbox.Id["shop_upgrade_".Length..];
                 TryPurchaseUpgrade(session, upgradeId, pendingSounds);
                 return false;
             }

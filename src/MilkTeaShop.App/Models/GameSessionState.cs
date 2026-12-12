@@ -22,12 +22,7 @@ public sealed class GameSessionState
     public bool IsMuted { get; set; }
 
     public HashSet<string> UnlockedMenuItemIds { get; } =
-    [
-        MenuCatalog.DrinkPearlMilkTeaId,
-        MenuCatalog.DrinkPeachTeaId,
-        MenuCatalog.SnackFriedFishBallsId,
-        MenuCatalog.SnackMixedRicePaperId
-    ];
+        new(MenuCatalog.GetDefaultUnlockedIds(), StringComparer.Ordinal);
 
     public CustomerState?[] CustomerSlots { get; } = new CustomerState?[GameConstants.MaxCustomerSlots];
     public double CustomerSpawnTimer { get; set; } = GameConstants.FirstCustomerSpawnDelaySeconds;
@@ -47,12 +42,19 @@ public sealed class GameSessionState
         PatienceUpgradeLevel = 0;
 
         UnlockedMenuItemIds.Clear();
-        UnlockedMenuItemIds.Add(MenuCatalog.DrinkPearlMilkTeaId);
-        UnlockedMenuItemIds.Add(MenuCatalog.DrinkPeachTeaId);
-        UnlockedMenuItemIds.Add(MenuCatalog.SnackFriedFishBallsId);
-        UnlockedMenuItemIds.Add(MenuCatalog.SnackMixedRicePaperId);
+        UnlockedMenuItemIds.UnionWith(MenuCatalog.GetDefaultUnlockedIds());
 
         ResetForDay();
+    }
+
+    /// <summary>
+    /// Xóa trạng thái chọn/kéo món đang hoạt động trên cả Drink Counter và Warming Tray.
+    /// </summary>
+    public void ClearActiveSelections()
+    {
+        ServingInteraction.Reset();
+        DrinkStation.SelectedCounterSlot = null;
+        SnackStation.SelectedTraySlot = null;
     }
 
     public string?[] GetTraySlots(ServingTrayKind kind) =>

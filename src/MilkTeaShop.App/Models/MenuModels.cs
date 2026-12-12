@@ -139,14 +139,17 @@ public static class MenuCatalog
 
     public static IngredientDefinition GetIngredient(string id) => IngredientsById[id];
 
+    /// <summary>
+    /// Trả về danh sách ID các MenuItem được mở khóa mặc định khi bắt đầu lượt chơi mới.
+    /// </summary>
+    public static IEnumerable<string> GetDefaultUnlockedIds() =>
+        AllMenuItems
+            .Where(m => m.UnlockedByDefault)
+            .Select(m => m.Id);
+
     public static IReadOnlyList<MenuItemDefinition> GetUnlockedMenuItems(IReadOnlySet<string> unlockedIds) =>
         AllMenuItems
             .Where(m => unlockedIds.Contains(m.Id))
-            .ToList();
-
-    public static IReadOnlyList<MenuItemDefinition> GetUnlockedDrinks(IReadOnlySet<string> unlockedIds) =>
-        AllMenuItems
-            .Where(m => m.Category == MenuItemCategory.Drink && unlockedIds.Contains(m.Id))
             .ToList();
 
     public static IReadOnlyList<SnackRecipeDefinition> GetUnlockedSnacksForDevice(

@@ -69,9 +69,8 @@ public sealed class ServingPhaseSystem
                 continue;
             }
 
-            if (hitbox.Id.StartsWith("ingredient_", StringComparison.Ordinal))
+            if (HitboxIds.TryParseSuffix(hitbox.Id, HitboxIds.IngredientPrefix, out var ingredientId))
             {
-                var ingredientId = hitbox.Id["ingredient_".Length..];
                 _drinkStationSystem.SelectIngredient(session, ingredientId, pendingSounds);
                 return;
             }
@@ -88,9 +87,8 @@ public sealed class ServingPhaseSystem
                 return;
             }
 
-            if (hitbox.Id.StartsWith("snack_cook_", StringComparison.Ordinal))
+            if (HitboxIds.TryParseSuffix(hitbox.Id, HitboxIds.SnackButtonPrefix, out var menuItemId))
             {
-                var menuItemId = hitbox.Id["snack_cook_".Length..];
                 _snackStationSystem.TryStartCooking(session, menuItemId, pendingSounds);
                 return;
             }

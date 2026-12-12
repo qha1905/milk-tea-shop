@@ -41,9 +41,7 @@ public sealed class ServingInteractionSystem
         {
             interaction.DragPointerX = input.PointerX;
             interaction.DragPointerY = input.PointerY;
-            var dx = input.PointerX - interaction.DragStartX;
-            var dy = input.PointerY - interaction.DragStartY;
-            if (dx * dx + dy * dy >= DragThresholdPixels * DragThresholdPixels)
+            if (IsDragThresholdReached(interaction, input))
             {
                 interaction.IsDragging = true;
             }
@@ -89,17 +87,17 @@ public sealed class ServingInteractionSystem
 
         if (interaction.SelectedSlot is { } selectedSlot)
         {
-            if (TryParseSlotIndex(hitbox.Id, "customer_slot_", out var customerSlot))
+            if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.CustomerSlotPrefix, out var customerSlot))
             {
                 DeliverItemToCustomer(session, selectedSlot, customerSlot, hitbox, pendingSounds);
-                ClearInteractionState(session);
+                session.ClearActiveSelections();
                 return true;
             }
 
             if (hitbox.Id == HitboxIds.TrashButton)
             {
                 DiscardItem(session, selectedSlot, pendingSounds);
-                ClearInteractionState(session);
+                session.ClearActiveSelections();
                 return true;
             }
 
@@ -117,16 +115,12 @@ public sealed class ServingInteractionSystem
         IReadOnlyList<Hitbox> hitboxes,
         List<SoundEvent> pendingSounds)
     {
-        var dx = input.PointerX - interaction.DragStartX;
-        var dy = input.PointerY - interaction.DragStartY;
-        var movedFar = dx * dx + dy * dy >= DragThresholdPixels * DragThresholdPixels;
-
-        if (interaction.IsDragging || movedFar)
+        if (interaction.IsDragging || IsDragThresholdReached(interaction, input))
         {
             var hit = FindHitboxAt(hitboxes, input.PointerX, input.PointerY);
             if (hit is { } hitbox)
             {
-                if (TryParseSlotIndex(hitbox.Id, "customer_slot_", out var customerSlot))
+                if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.CustomerSlotPrefix, out var customerSlot))
                 {
                     DeliverItemToCustomer(session, pressedSlot, customerSlot, hitbox, pendingSounds);
                 }
@@ -136,7 +130,7 @@ public sealed class ServingInteractionSystem
                 }
             }
 
-            ClearInteractionState(session);
+            session.ClearActiveSelections();
             return;
         }
 
@@ -230,11 +224,11 @@ public sealed class ServingInteractionSystem
         session.SnackStation.SelectedTraySlot = slot is { Kind: ServingTrayKind.WarmingTray } w ? w.SlotIndex : null;
     }
 
-    private static void ClearInteractionState(GameSessionState session)
+    private static bool IsDragThresholdReached(ServingInteractionState interaction, InputState input)
     {
-        session.ServingInteraction.Reset();
-        session.DrinkStation.SelectedCounterSlot = null;
-        session.SnackStation.SelectedTraySlot = null;
+        var dx = input.PointerX - interaction.DragStartX;
+        var dy = input.PointerY - interaction.DragStartY;
+        return dx * dx + dy * dy >= DragThresholdPixels * DragThresholdPixels;
     }
 
     private static string? GetSlotItem(GameSessionState session, ServingSlotRef slot) =>
@@ -258,13 +252,13 @@ public sealed class ServingInteractionSystem
 
     private static bool TryParseTrayHitbox(string hitboxId, out ServingSlotRef slotRef)
     {
-        if (TryParseSlotIndex(hitboxId, "drink_counter_", out var counterIndex))
+        if (HitboxIds.TryParseIndex(hitboxId, HitboxIds.DrinkCounterSlotPrefix, out var counterIndex))
         {
             slotRef = new ServingSlotRef(ServingTrayKind.DrinkCounter, counterIndex);
             return true;
         }
 
-        if (TryParseSlotIndex(hitboxId, "warming_tray_", out var trayIndex))
+        if (HitboxIds.TryParseIndex(hitboxId, HitboxIds.WarmingTraySlotPrefix, out var trayIndex))
         {
             slotRef = new ServingSlotRef(ServingTrayKind.WarmingTray, trayIndex);
             return true;
@@ -272,12 +266,5 @@ public sealed class ServingInteractionSystem
 
         slotRef = default;
         return false;
-    }
-
-    private static bool TryParseSlotIndex(string hitboxId, string prefix, out int index)
-    {
-        index = -1;
-        return hitboxId.StartsWith(prefix, StringComparison.Ordinal)
-               && int.TryParse(hitboxId[prefix.Length..], out index);
     }
 }

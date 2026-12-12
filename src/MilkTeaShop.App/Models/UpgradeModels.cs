@@ -65,19 +65,31 @@ public static class UpgradeCatalog
     private static readonly Dictionary<string, UpgradeDefinition> UpgradesById =
         AllUpgrades.ToDictionary(u => u.Id, StringComparer.Ordinal);
 
+    private sealed record UpgradeHandler(
+        Func<GameSessionState, int> GetLevel,
+        Action<GameSessionState> Apply);
+
+    private static readonly Dictionary<string, UpgradeHandler> LevelUpgradeHandlers = new(StringComparer.Ordinal)
+    {
+        [DrinkSpeedId] = new(s => s.DrinkSpeedUpgradeLevel, s => s.DrinkSpeedUpgradeLevel++),
+        [SnackSpeedId] = new(s => s.SnackSpeedUpgradeLevel, s => s.SnackSpeedUpgradeLevel++),
+        [PatienceId] = new(s => s.PatienceUpgradeLevel, s => s.PatienceUpgradeLevel++)
+    };
+
     public static UpgradeDefinition? FindUpgrade(string id) =>
         UpgradesById.TryGetValue(id, out var upgrade) ? upgrade : null;
 
-    public static int GetCurrentLevel(GameSessionState session, UpgradeDefinition upgrade) =>
-        upgrade.Id switch
+    public static int GetCurrentLevel(GameSessionState session, UpgradeDefinition upgrade)
+    {
+        if (upgrade.UnlockMenuItemId is not null)
         {
-            DrinkSpeedId => session.DrinkSpeedUpgradeLevel,
-            SnackSpeedId => session.SnackSpeedUpgradeLevel,
-            PatienceId => session.PatienceUpgradeLevel,
-            _ when upgrade.UnlockMenuItemId is not null =>
-                session.UnlockedMenuItemIds.Contains(upgrade.UnlockMenuItemId) ? 1 : 0,
-            _ => 0
-        };
+            return session.UnlockedMenuItemIds.Contains(upgrade.UnlockMenuItemId) ? 1 : 0;
+        }
+
+        return LevelUpgradeHandlers.TryGetValue(upgrade.Id, out var handler)
+            ? handler.GetLevel(session)
+            : 0;
+    }
 
     public static int? GetNextPrice(GameSessionState session, UpgradeDefinition upgrade)
     {
@@ -87,23 +99,15 @@ public static class UpgradeCatalog
 
     public static void ApplyUpgrade(GameSessionState session, UpgradeDefinition upgrade)
     {
-        switch (upgrade.Id)
+        if (upgrade.UnlockMenuItemId is not null)
         {
-            case DrinkSpeedId:
-                session.DrinkSpeedUpgradeLevel++;
-                break;
-            case SnackSpeedId:
-                session.SnackSpeedUpgradeLevel++;
-                break;
-            case PatienceId:
-                session.PatienceUpgradeLevel++;
-                break;
-            default:
-                if (upgrade.UnlockMenuItemId is not null)
-                {
-                    session.UnlockedMenuItemIds.Add(upgrade.UnlockMenuItemId);
-                }
-                break;
+            session.UnlockedMenuItemIds.Add(upgrade.UnlockMenuItemId);
+            return;
+        }
+
+        if (LevelUpgradeHandlers.TryGetValue(upgrade.Id, out var handler))
+        {
+            handler.Apply(session);
         }
     }
 }

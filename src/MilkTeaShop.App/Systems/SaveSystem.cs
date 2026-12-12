@@ -98,13 +98,7 @@ public sealed class SaveSystem
         session.IsMuted = data.IsMuted;
 
         session.UnlockedMenuItemIds.Clear();
-        foreach (var item in MenuCatalog.AllMenuItems)
-        {
-            if (item.UnlockedByDefault)
-            {
-                session.UnlockedMenuItemIds.Add(item.Id);
-            }
-        }
+        session.UnlockedMenuItemIds.UnionWith(MenuCatalog.GetDefaultUnlockedIds());
 
         foreach (var id in data.UnlockedMenuItemIds)
         {
@@ -156,9 +150,9 @@ public sealed class SaveSystem
             unlockedSet.Add(id);
         }
 
-        foreach (var item in MenuCatalog.AllMenuItems)
+        foreach (var defaultId in MenuCatalog.GetDefaultUnlockedIds())
         {
-            if (item.UnlockedByDefault && !unlockedSet.Contains(item.Id))
+            if (!unlockedSet.Contains(defaultId))
             {
                 return false;
             }
