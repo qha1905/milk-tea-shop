@@ -627,7 +627,13 @@ function drawRoundRectPath(ctx, x, y, w, h, r) {
     }
 }
 
-function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
+function executeCommands(ctx, commands, logicalWidth, logicalHeight, bleed) {
+    const bleedLeft = bleed ? bleed.left : 0;
+    const bleedRight = bleed ? bleed.right : 0;
+    const bleedTop = bleed ? bleed.top : 0;
+    const bleedBottom = bleed ? bleed.bottom : 0;
+    const hasBleed = bleedLeft > 0.1 || bleedRight > 0.1 || bleedTop > 0.1 || bleedBottom > 0.1;
+
     let curAlpha = 1;
     let curFill = null;
     let curStroke = null;
@@ -638,6 +644,17 @@ function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
 
     ctx.globalAlpha = 1;
     ctx.lineCap = "round";
+
+    if (hasBleed) {
+        ctx.fillStyle = "#F3DFC8";
+        curFill = "#F3DFC8";
+        ctx.fillRect(
+            -bleedLeft - 2,
+            -bleedTop - 2,
+            logicalWidth + bleedLeft + bleedRight + 4,
+            logicalHeight + bleedTop + bleedBottom + 4
+        );
+    }
 
     for (let i = 0; i < commands.length; i++) {
         const cmd = commands[i];
@@ -655,14 +672,27 @@ function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
 
         switch (k) {
             case 0: { // Rect
-                const w = cmd.w || 0;
-                const h = cmd.h || 0;
+                let rx = x;
+                let ry = y;
+                let rw = cmd.w || 0;
+                let rh = cmd.h || 0;
+                if (hasBleed && rx <= 0.5 && rw >= logicalWidth - 1) {
+                    rx -= bleedLeft + 1;
+                    rw += bleedLeft + bleedRight + 2;
+                    if (ry <= 0.5) {
+                        ry -= bleedTop + 1;
+                        rh += bleedTop + 1;
+                    }
+                    if (y + (cmd.h || 0) >= logicalHeight - 1) {
+                        rh += bleedBottom + 1;
+                    }
+                }
                 if (cmd.f) {
                     if (cmd.f !== curFill) {
                         ctx.fillStyle = cmd.f;
                         curFill = cmd.f;
                     }
-                    ctx.fillRect(x, y, w, h);
+                    ctx.fillRect(rx, ry, rw, rh);
                 }
                 if (cmd.s && cmd.lw > 0) {
                     if (cmd.s !== curStroke) {
@@ -673,7 +703,7 @@ function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
                         ctx.lineWidth = cmd.lw;
                         curLineWidth = cmd.lw;
                     }
-                    ctx.strokeRect(x, y, w, h);
+                    ctx.strokeRect(rx, ry, rw, rh);
                 }
                 break;
             }
@@ -752,9 +782,16 @@ function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
             case 4: { // Line
                 const stroke = cmd.s || "#000000";
                 const lw = cmd.lw || 1;
+                let lx1 = x;
+                let lx2 = cmd.x2 || 0;
+                const ly2 = cmd.y2 || 0;
+                if (hasBleed && lx1 <= 0.5 && lx2 >= logicalWidth - 1 && Math.abs(y - ly2) < 0.5) {
+                    lx1 -= bleedLeft + 1;
+                    lx2 += bleedRight + 1;
+                }
                 ctx.beginPath();
-                ctx.moveTo(x, y);
-                ctx.lineTo(cmd.x2 || 0, cmd.y2 || 0);
+                ctx.moveTo(lx1, y);
+                ctx.lineTo(lx2, ly2);
                 if (stroke !== curStroke) {
                     ctx.strokeStyle = stroke;
                     curStroke = stroke;
@@ -793,14 +830,28 @@ function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
             }
 
             case 6: { // GradientRect
-                const w = cmd.w || 0;
-                const h = cmd.h || 0;
-                const grad = ctx.createLinearGradient(x, y, x, y + h);
+                let gx = x;
+                let gy = y;
+                let gw = cmd.w || 0;
+                let gh = cmd.h || 0;
+                const origH = gh;
+                if (hasBleed && gx <= 0.5 && gw >= logicalWidth - 1) {
+                    gx -= bleedLeft + 1;
+                    gw += bleedLeft + bleedRight + 2;
+                    if (gy <= 0.5) {
+                        gy -= bleedTop + 1;
+                        gh += bleedTop + 1;
+                    }
+                    if (y + origH >= logicalHeight - 1) {
+                        gh += bleedBottom + 1;
+                    }
+                }
+                const grad = ctx.createLinearGradient(gx, y, gx, y + origH);
                 grad.addColorStop(0, cmd.f || "#FFFFFF");
                 grad.addColorStop(1, cmd.fe || cmd.f || "#FFFFFF");
                 ctx.fillStyle = grad;
                 curFill = null;
-                ctx.fillRect(x, y, w, h);
+                ctx.fillRect(gx, gy, gw, gh);
                 break;
             }
 
@@ -847,6 +898,21 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     const saveNow = exports.MilkTeaShop.App.Interop.GameInterop.SaveNow;
     const audio = createAudioPlayer();
 
+    let safeProbe = document.getElementById("milkTeaSafeAreaProbe");
+    if (!safeProbe && typeof document !== "undefined" && document.body) {
+        safeProbe = document.createElement("div");
+        safeProbe.id = "milkTeaSafeAreaProbe";
+        safeProbe.className = "safe-area-probe";
+        safeProbe.setAttribute("aria-hidden", "true");
+        document.body.appendChild(safeProbe);
+    }
+
+    let cssWidth = logicalWidth;
+    let cssHeight = logicalHeight;
+    let contentX = 0;
+    let contentY = 0;
+    let contentW = logicalWidth;
+    let contentH = logicalHeight;
     let scaleX = 1;
     let scaleY = 1;
     let dpr = 1;
@@ -854,6 +920,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     let isForceLandscape = false;
     let orientationLockAttempted = false;
     let activePointerId = null;
+    const bleed = { left: 0, right: 0, top: 0, bottom: 0 };
 
     function saveNowSafe() {
         try {
@@ -863,6 +930,28 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         } catch {
             // Bỏ qua nếu runtime đã đóng khi thoát trang
         }
+    }
+
+    function readSafeAreaInsets() {
+        if (window.__milkTeaMockSafeArea) {
+            const m = window.__milkTeaMockSafeArea;
+            return {
+                top: Number(m.top) || 0,
+                right: Number(m.right) || 0,
+                bottom: Number(m.bottom) || 0,
+                left: Number(m.left) || 0
+            };
+        }
+        if (!safeProbe) {
+            return { top: 0, right: 0, bottom: 0, left: 0 };
+        }
+        const cs = window.getComputedStyle(safeProbe);
+        return {
+            top: parseFloat(cs.paddingTop) || 0,
+            right: parseFloat(cs.paddingRight) || 0,
+            bottom: parseFloat(cs.paddingBottom) || 0,
+            left: parseFloat(cs.paddingLeft) || 0
+        };
     }
 
     function getViewportBox() {
@@ -907,32 +996,53 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
     function resizeCanvas() {
         const { availW, availH, centerX, centerY } = getViewportBox();
+        const rawSafe = readSafeAreaInsets();
         isMobile = isMobileContext(availW, availH);
 
         // Giới hạn dpr=1.5 trên mobile giúp giảm ~44% pixel GPU trên iPhone Retina mà chữ vẫn sắc nét
         dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
 
-        // Trên mobile đang cầm dọc -> tự động xoay 90° ghim màn hình ngang lấp đầy 100% hai đầu màn hình
+        // Trên mobile đang cầm dọc -> tự động xoay 90° ghim màn hình ngang, canvas phủ 100% cả tai thỏ & nút thoát
         isForceLandscape = availH > availW && isMobile;
 
-        const landscapeW = isForceLandscape ? availH : availW;
-        const landscapeH = isForceLandscape ? availW : availH;
+        cssWidth = isForceLandscape ? availH : availW;
+        cssHeight = isForceLandscape ? availW : availH;
 
-        // Trên mobile mở rộng ngưỡng tỉ lệ lên 2.65 để lấp đầy trọn vẹn iPhone 19.5:9 / Android 20:9 không để viền đen hai đầu
-        const maxAspectRatio = isMobile ? 2.65 : 2.15;
-        const minAspectRatio = isMobile ? 1.25 : 1.45;
-        let cssWidth = landscapeW;
-        let cssHeight = landscapeH;
-        const currentRatio = cssWidth / cssHeight;
+        // Quy đổi vùng an toàn (tai thỏ/Dynamic Island + thanh vuốt thoát) sang hệ tọa độ ngang của canvas
+        // Nội dung game nằm gọn trong vùng an toàn, còn 2 đầu tai thỏ/nút thoát được tô màu nền quán nối liền mượt mà!
+        const notchBuffer = (val) => (val > 0 ? Math.ceil(val) + 4 : 0);
+        const homeBuffer = (val) => (val > 0 ? Math.ceil(val) : 0);
 
-        if (currentRatio > maxAspectRatio) {
-            cssWidth = Math.floor(cssHeight * maxAspectRatio);
-        } else if (currentRatio < minAspectRatio) {
-            cssHeight = Math.floor(cssWidth / minAspectRatio);
+        const padLeft = isForceLandscape ? notchBuffer(rawSafe.top) : notchBuffer(rawSafe.left);
+        const padRight = isForceLandscape ? homeBuffer(rawSafe.bottom) : notchBuffer(rawSafe.right);
+        const padTop = isForceLandscape ? homeBuffer(rawSafe.right) : homeBuffer(rawSafe.top);
+        const padBottom = isForceLandscape ? homeBuffer(rawSafe.left) : homeBuffer(rawSafe.bottom);
+
+        const safeW = Math.max(180, cssWidth - padLeft - padRight);
+        const safeH = Math.max(180, cssHeight - padTop - padBottom);
+
+        const maxContentRatio = isMobile ? 2.25 : 2.15;
+        const minContentRatio = isMobile ? 1.30 : 1.45;
+        contentW = safeW;
+        contentH = safeH;
+        const safeRatio = contentW / contentH;
+
+        if (safeRatio > maxContentRatio) {
+            contentW = Math.floor(contentH * maxContentRatio);
+        } else if (safeRatio < minContentRatio) {
+            contentH = Math.floor(contentW / minContentRatio);
         }
 
-        scaleX = cssWidth / logicalWidth;
-        scaleY = cssHeight / logicalHeight;
+        contentX = padLeft + (safeW - contentW) / 2;
+        contentY = padTop + (safeH - contentH) / 2;
+
+        scaleX = contentW / logicalWidth;
+        scaleY = contentH / logicalHeight;
+
+        bleed.left = contentX / scaleX;
+        bleed.right = Math.max(0, cssWidth - contentX - contentW) / scaleX;
+        bleed.top = contentY / scaleY;
+        bleed.bottom = Math.max(0, cssHeight - contentY - contentH) / scaleY;
 
         canvas.style.width = `${cssWidth}px`;
         canvas.style.height = `${cssHeight}px`;
@@ -963,6 +1073,14 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
             isMobile,
             cssWidth,
             cssHeight,
+            contentX,
+            contentY,
+            contentW,
+            contentH,
+            padLeft,
+            padRight,
+            padTop,
+            padBottom,
             availW,
             availH,
             scaleX,
@@ -993,18 +1111,27 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         justReleased: false
     };
 
-    function updatePointerCoords(ev) {
+    function updatePointerCoords(ev, clampToBounds) {
         const rect = canvas.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
 
         const u = (ev.clientX - rect.left) / rect.width;
         const v = (ev.clientY - rect.top) / rect.height;
 
-        // Khi xoay 90° theo chiều kim đồng hồ: màn hình (u, v) ánh xạ ngược thành logic (v, 1 - u)
-        const normX = (isForceLandscape ? v : u) * logicalWidth;
-        const normY = (isForceLandscape ? (1 - u) : v) * logicalHeight;
-        input.x = Math.max(0, Math.min(logicalWidth, normX));
-        input.y = Math.max(0, Math.min(logicalHeight, normY));
+        // Khi xoay 90° theo chiều kim đồng hồ: màn hình (u, v) ánh xạ ngược vào hệ tọa độ canvas (v * cssW, (1 - u) * cssH)
+        const canvasX = (isForceLandscape ? v : u) * cssWidth;
+        const canvasY = (isForceLandscape ? (1 - u) : v) * cssHeight;
+
+        const normX = (canvasX - contentX) / scaleX;
+        const normY = (canvasY - contentY) / scaleY;
+
+        if (clampToBounds) {
+            input.x = Math.max(0, Math.min(logicalWidth, normX));
+            input.y = Math.max(0, Math.min(logicalHeight, normY));
+        } else {
+            input.x = normX;
+            input.y = normY;
+        }
     }
 
     canvas.addEventListener("pointerdown", (ev) => {
@@ -1015,7 +1142,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
             return;
         }
         activePointerId = ev.pointerId;
-        updatePointerCoords(ev);
+        updatePointerCoords(ev, false);
         input.isDown = true;
         input.justPressed = true;
         if (canvas.setPointerCapture) {
@@ -1027,7 +1154,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         if (activePointerId !== null && activePointerId !== ev.pointerId) {
             return;
         }
-        updatePointerCoords(ev);
+        updatePointerCoords(ev, true);
     });
 
     function handlePointerEnd(ev) {
@@ -1036,7 +1163,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         }
         activePointerId = null;
         audio.unlock();
-        updatePointerCoords(ev);
+        updatePointerCoords(ev, true);
         if (input.isDown) {
             input.isDown = false;
             input.justReleased = true;
@@ -1088,8 +1215,12 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         input.justReleased = false;
 
         const payload = JSON.parse(payloadJson);
-        ctx.setTransform(scaleX * dpr, 0, 0, scaleY * dpr, 0, 0);
-        executeCommands(ctx, payload.commands || [], logicalWidth, logicalHeight);
+        ctx.setTransform(
+            scaleX * dpr, 0,
+            0, scaleY * dpr,
+            contentX * dpr, contentY * dpr
+        );
+        executeCommands(ctx, payload.commands || [], logicalWidth, logicalHeight, bleed);
 
         audio.setMuted(Boolean(payload.isMuted));
         audio.syncMusic(payload.musicTrackId, payload.isMusicPlaying, payload.musicYouTubeVideoId);

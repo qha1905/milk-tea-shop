@@ -123,9 +123,9 @@ public sealed partial class CanvasRenderer
         string secondaryColor)
     {
         var stripeWidth = totalWidth / stripeCount;
-        for (var i = 0; i < stripeCount; i++)
+        for (var i = -3; i < stripeCount + 3; i++)
         {
-            var color = i % 2 == 0 ? primaryColor : secondaryColor;
+            var color = (i & 1) == 0 ? primaryColor : secondaryColor;
             ctx.Draw(RenderCommand.DrawRect(x + i * stripeWidth, y, stripeWidth + 0.5, height, color));
             ctx.Draw(RenderCommand.DrawCircle(x + (i + 0.5) * stripeWidth, y + height, stripeWidth / 2, color));
         }
