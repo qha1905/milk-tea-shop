@@ -6,6 +6,13 @@ namespace MilkTeaShop.App.Models;
 public static class HitboxIds
 {
     public const string NewGameButton = "menu_new_game";
+    public const string ClearDrinkButton = "drink_clear";
+    public const string BrewDrinkButton = "drink_brew";
+    public const string TrashButton = "trash_bin";
+
+    public static string CustomerSlot(int slotIndex) => $"customer_slot_{slotIndex}";
+    public static string Ingredient(string ingredientId) => $"ingredient_{ingredientId}";
+    public static string DrinkCounterSlot(int slotIndex) => $"drink_counter_{slotIndex}";
 }
 
 /// <summary>

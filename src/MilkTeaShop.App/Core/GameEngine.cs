@@ -40,7 +40,8 @@ public sealed class GameEngine
 
         if (State == GameState.Playing)
         {
-            _servingPhaseSystem.Update(Session, clampedDelta);
+            var hitboxes = _renderer.GetPlayingHitboxes(Session);
+            _servingPhaseSystem.Update(Session, clampedDelta, input, hitboxes, _random, _pendingSounds);
         }
     }
 
