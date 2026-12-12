@@ -4,11 +4,11 @@
 
 **Blocked by:** 03: Snack Station (Bếp Chiên, Quầy Trộn) & Warming Tray
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Hết 90 giây chuyển ngay sang **Shop Phase**, không trừ **Reputation** cho **Customer** đang đứng dở, và hiển thị chính xác doanh thu ngày (kèm **Tip**), số khách phục vụ thành công, số khách bỏ đi.
-- [ ] Cửa hàng hiển thị rõ cả 5 **UpgradeItem** với giá, cấp độ hiện tại/tối đa, trạng thái không đủ tiền và trạng thái đã đạt tối đa/đã mở khóa; mua thành công trừ đúng tiền và cập nhật trạng thái ngay.
-- [ ] Các nâng cấp tốc độ và **Patience** áp dụng chính xác công thức vào thời gian pha chế, thời gian chiên/trộn và thời gian **Patience** của **Customer** ở ngày tiếp theo.
-- [ ] Mở khóa `Matcha Kem Cheese` làm xuất hiện nguyên liệu `Matcha`/`Kem Cheese` tại **Drink Station**, cho phép pha đúng công thức và đưa món vào pool **Order**; mở khóa `Khoai tây lắc phô mai` cho phép chọn chiên trên Bếp Chiên và đưa vào pool **Order**.
-- [ ] Bấm **Bắt đầu ngày tiếp theo** tăng `Day`, hồi `+1` Tim **Reputation** nếu `< 5` (tối đa `5`), reset quầy/khay/khách của ca cũ và tăng độ khó (nhịp sinh khách, tỷ lệ đơn 2 món, **Patience** gốc) đúng theo công thức ngày.
-- [ ] Toàn bộ luồng chuyển ca, mua 5 **UpgradeItem**, mở khóa món và độ khó theo ngày được kiểm chứng qua seam `GameEngine` (`dotnet test` xanh, `dotnet build` sạch).
+- [x] Hết 90 giây chuyển ngay sang **Shop Phase**, không trừ **Reputation** cho **Customer** đang đứng dở, và hiển thị chính xác doanh thu ngày (kèm **Tip**), số khách phục vụ thành công, số khách bỏ đi.
+- [x] Cửa hàng hiển thị rõ cả 5 **UpgradeItem** với giá, cấp độ hiện tại/tối đa, trạng thái không đủ tiền và trạng thái đã đạt tối đa/đã mở khóa; mua thành công trừ đúng tiền và cập nhật trạng thái ngay.
+- [x] Các nâng cấp tốc độ và **Patience** áp dụng chính xác công thức vào thời gian pha chế, thời gian chiên/trộn và thời gian **Patience** của **Customer** ở ngày tiếp theo.
+- [x] Mở khóa `Matcha Kem Cheese` làm xuất hiện nguyên liệu `Matcha`/`Kem Cheese` tại **Drink Station**, cho phép pha đúng công thức và đưa món vào pool **Order**; mở khóa `Khoai tây lắc phô mai` cho phép chọn chiên trên Bếp Chiên và đưa vào pool **Order**.
+- [x] Bấm **Bắt đầu ngày tiếp theo** tăng `Day`, hồi `+1` Tim **Reputation** nếu `< 5` (tối đa `5`), reset quầy/khay/khách của ca cũ và tăng độ khó (nhịp sinh khách, tỷ lệ đơn 2 món, **Patience** gốc) đúng theo công thức ngày.
+- [x] Toàn bộ luồng chuyển ca, mua 5 **UpgradeItem**, mở khóa món và độ khó theo ngày được kiểm chứng qua seam `GameEngine` (`dotnet test` xanh, `dotnet build` sạch).
