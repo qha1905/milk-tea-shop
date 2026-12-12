@@ -4,10 +4,10 @@
 
 **Blocked by:** 02: Khách hàng tại quầy, Drink Station & Cơ chế giao món
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] **Order** của **Customer** sinh được cả 4 **MenuItem** mở sẵn (2 đồ uống + 2 đồ ăn vặt), bao gồm đơn hỗn hợp 2 món có tick xanh từng món khi giao đúng.
-- [ ] **Bếp Chiên** và **Quầy Trộn** tại **Snack Station** có thể chạy thanh tiến trình song song độc lập, không bị cháy khét khi hoàn thành.
-- [ ] Món hoàn thành tự động xuất hiện trên **Warming Tray** (tối đa 3 phần dùng chung); không thể khởi động thêm món khi tổng món trên **Warming Tray** + món đang chế biến dở đã bằng `3`.
-- [ ] Món trên **Warming Tray** hỗ trợ đầy đủ thao tác click-chọn, kéo-thả giao cho **Customer** (tính tiền, **Tip** và phạt giao sai nhất quán với đồ uống) và hủy vào **Thùng rác** để giải phóng chỗ.
-- [ ] Hành vi song song của **Snack Station**, giới hạn 3 chỗ của **Warming Tray** và đơn hỗn hợp 2 món được kiểm chứng qua seam `GameEngine` (`dotnet test` xanh, `dotnet build` sạch).
+- [x] **Order** của **Customer** sinh được cả 4 **MenuItem** mở sẵn (2 đồ uống + 2 đồ ăn vặt), bao gồm đơn hỗn hợp 2 món có tick xanh từng món khi giao đúng.
+- [x] **Bếp Chiên** và **Quầy Trộn** tại **Snack Station** có thể chạy thanh tiến trình song song độc lập, không bị cháy khét khi hoàn thành.
+- [x] Món hoàn thành tự động xuất hiện trên **Warming Tray** (tối đa 3 phần dùng chung); không thể khởi động thêm món khi tổng món trên **Warming Tray** + món đang chế biến dở đã bằng `3`.
+- [x] Món trên **Warming Tray** hỗ trợ đầy đủ thao tác click-chọn, kéo-thả giao cho **Customer** (tính tiền, **Tip** và phạt giao sai nhất quán với đồ uống) và hủy vào **Thùng rác** để giải phóng chỗ.
+- [x] Hành vi song song của **Snack Station**, giới hạn 3 chỗ của **Warming Tray** và đơn hỗn hợp 2 món được kiểm chứng qua seam `GameEngine` (`dotnet test` xanh, `dotnet build` sạch).
