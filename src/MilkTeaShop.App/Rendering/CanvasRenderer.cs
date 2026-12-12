@@ -13,6 +13,7 @@ public sealed partial class CanvasRenderer
     private static readonly Hitbox NewGameWithContinueHitbox = new(HitboxIds.NewGameButton, 655, 444, 280, 64);
     private static readonly Hitbox NewGameHitbox = new(HitboxIds.NewGameButton, 500, 444, 280, 64);
     private static readonly Hitbox MenuTutorialHitbox = new(HitboxIds.MenuTutorialButton, 500, 524, 280, 50);
+    private static readonly Hitbox MenuMuteHitbox = new(HitboxIds.MuteButton, 872, 130, 120, 38);
     private static readonly Hitbox NextDayHitbox = new(HitboxIds.NextDayButton, 878, 620, 370, 64);
     private static readonly Hitbox HudMusicHitbox = new(HitboxIds.HudMusicButton, 616, 12, 122, 40);
     private static readonly Hitbox HudTutorialHitbox = new(HitboxIds.HudTutorialButton, 746, 12, 124, 40);

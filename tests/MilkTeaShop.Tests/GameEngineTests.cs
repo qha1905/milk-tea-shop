@@ -33,9 +33,21 @@ public class GameEngineTests
         var batch = engine.Render();
 
         Assert.NotEmpty(batch.Commands);
-        Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Quán Trà Sữa"));
+        Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Tiệm Chill Nhà Mình");
         Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chơi mới");
         Assert.Contains(batch.Hitboxes, h => h.Id == HitboxIds.NewGameButton);
+        Assert.Contains(batch.Hitboxes, h => h.Id == HitboxIds.MuteButton);
+
+        // Vừa vào game là nhạc Lofi không lời mặc định và có thể tắt/bật âm ngay từ màn hình Menu
+        Assert.Equal(LofiMusicCatalog.MilkTeaAfternoonId, engine.Session.ActiveMusicTrackId);
+        Assert.False(LofiMusicCatalog.GetTrack(engine.Session.ActiveMusicTrackId).HasVocals);
+        Assert.False(engine.Session.IsMuted);
+
+        var muteBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.MuteButton);
+        engine.Update(0.016, new InputState(muteBox.X + muteBox.Width / 2, muteBox.Y + muteBox.Height / 2, IsPointerDown: true, JustPressed: true, JustReleased: false));
+        engine.Update(0.016, new InputState(muteBox.X + muteBox.Width / 2, muteBox.Y + muteBox.Height / 2, IsPointerDown: false, JustPressed: false, JustReleased: true));
+        Assert.True(engine.Session.IsMuted);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Âm: Tắt");
     }
 
     [Fact]

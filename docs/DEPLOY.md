@@ -1,6 +1,6 @@
 # Hướng Dẫn Đưa Game Lên Web Thật Để Chơi Trên Điện Thoại
 
-Game **Quán Trà Sữa & Ăn Vặt** đã được chuẩn bị sẵn cấu hình **PWA toàn màn hình ngang** (`manifest.webmanifest`, `viewport-fit=cover`, safe-area chống che tai thỏ/Dynamic Island, và tự động xoay ngang trên điện thoại) cùng workflow tự động triển khai **GitHub Pages (HTTPS miễn phí)**.
+Game **Tiệm Chill Nhà Mình** đã được chuẩn bị sẵn cấu hình **PWA toàn màn hình ngang** (`manifest.webmanifest`, `viewport-fit=cover`, safe-area chống che tai thỏ/Dynamic Island, và tự động xoay ngang trên điện thoại) cùng workflow tự động triển khai **GitHub Pages (HTTPS miễn phí)**.
 
 ## Cách 1: GitHub Pages (Khuyên dùng — 1 cú bấm, miễn phí 100%)
 

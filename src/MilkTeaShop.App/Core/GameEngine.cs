@@ -487,6 +487,12 @@ public sealed class GameEngine
                 continue;
             }
 
+            if (hitbox.Id == HitboxIds.MuteButton)
+            {
+                ToggleMute();
+                return;
+            }
+
             if (hitbox.Id == HitboxIds.ContinueButton && HasValidSave)
             {
                 var saved = _saveSystem.Load(_storage);

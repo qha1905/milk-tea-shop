@@ -22,7 +22,7 @@ public sealed partial class CanvasRenderer
             RenderCozyMilkTeaIllustration(ctx, 640, 224);
 
             ctx.Draw(RenderCommand.DrawText(
-                "Quán Trà Sữa & Ăn Vặt",
+                "Tiệm Chill Nhà Mình",
                 640, 334,
                 UiFont("700 44px"),
                 "#5C3D2E",
@@ -30,13 +30,21 @@ public sealed partial class CanvasRenderer
                 "middle"));
 
             ctx.Draw(RenderCommand.DrawText(
-                "Pha trà sữa đúng Size • Chế biến ăn vặt nóng giòn • Phục vụ khách tại bàn",
+                "Trà sữa • Cà phê • Ăn vặt nóng giòn • Shipper Online & Lofi Chill",
                 640, 386,
-                UiFont("500 17.5px"),
+                UiFont("500 17px"),
                 "#8C6249",
                 "center",
                 "middle"));
+
+            // Huy hiệu báo nhạc nền Lofi không lời ở góc trái trên thẻ Menu
+            var track = LofiMusicCatalog.GetTrack(ctx.Session.ActiveMusicTrackId);
+            var musicBadgeText = ctx.Session.IsMuted ? "♪ Đã tắt âm" : $"♪ {track.Title}";
+            ctx.Draw(RenderCommand.DrawRoundRect(288, 130, 212, 38, 12, "#FAF3EA", "#DEC3A8", 1.5));
+            ctx.Draw(RenderCommand.DrawText(musicBadgeText, 394, 149, UiFont("700 12.5px"), ctx.Session.IsMuted ? "#9E4639" : "#6E4F3D", "center", "middle"));
         }
+
+        RenderMenuMuteButton(ctx);
 
         if (ctx.HasValidSave)
         {
@@ -49,6 +57,47 @@ public sealed partial class CanvasRenderer
         }
 
         RenderPushButton(ctx, MenuTutorialHitbox, "Video hướng dẫn", CreamModalButtonStyle);
+    }
+
+    private static void RenderMenuMuteButton(RenderContext ctx)
+    {
+        ctx.AddHitbox(MenuMuteHitbox);
+        if (!ctx.ShouldDraw)
+        {
+            return;
+        }
+
+        var isMuted = ctx.Session.IsMuted;
+        var hovered = ctx.IsHovered(MenuMuteHitbox);
+        var fill = isMuted
+            ? (hovered ? "#B45546" : "#9E4639")
+            : (hovered ? "#7A523E" : "#5C3D2E");
+        var stroke = isMuted ? "#F5B7B1" : "#DEC3A8";
+        ctx.Draw(RenderCommand.DrawRoundRect(MenuMuteHitbox.X, MenuMuteHitbox.Y, MenuMuteHitbox.Width, MenuMuteHitbox.Height, 12, fill, stroke, 1.6));
+
+        var sx = MenuMuteHitbox.X + 18;
+        var sy = MenuMuteHitbox.Y + 19;
+        ctx.Draw(RenderCommand.DrawRoundRect(sx - 5, sy - 4, 7, 8, 2, "#FFF8EE"));
+        ctx.Draw(RenderCommand.DrawRoundRect(sx + 1, sy - 7, 6, 14, 2, "#FFF8EE"));
+        if (isMuted)
+        {
+            ctx.Draw(RenderCommand.DrawLine(sx + 9, sy - 6, sx + 16, sy + 6, "#FFD1CC", 2.1));
+            ctx.Draw(RenderCommand.DrawLine(sx + 16, sy - 6, sx + 9, sy + 6, "#FFD1CC", 2.1));
+        }
+        else
+        {
+            ctx.Draw(RenderCommand.DrawArc(sx + 7, sy, 5.5, -0.4 * Math.PI, 0.4 * Math.PI, "#FFF8EE", 1.7));
+            ctx.Draw(RenderCommand.DrawArc(sx + 8, sy, 9.0, -0.38 * Math.PI, 0.38 * Math.PI, "#FFF8EE", 1.7));
+        }
+
+        ctx.Draw(RenderCommand.DrawText(
+            isMuted ? "Âm: Tắt" : "Âm: Bật",
+            MenuMuteHitbox.X + 77,
+            MenuMuteHitbox.Y + 19,
+            UiFont("700 13px"),
+            "#FFF8EE",
+            "center",
+            "middle"));
     }
 
     private static void RenderAwning(

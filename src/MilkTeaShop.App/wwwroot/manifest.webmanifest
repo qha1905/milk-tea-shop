@@ -1,7 +1,7 @@
 {
-  "name": "Quán Trà Sữa & Ăn Vặt",
-  "short_name": "Quán Trà Sữa",
-  "description": "Game quản lý quán trà sữa, cà phê, ăn vặt & giao hàng Shipper ShopeeFood, GrabFood, Xanh SM.",
+  "name": "Tiệm Chill Nhà Mình",
+  "short_name": "Tiệm Chill",
+  "description": "Tiệm Chill Nhà Mình — Game quản lý tiệm trà sữa, cà phê, ăn vặt & giao hàng Shipper ShopeeFood, GrabFood, Xanh SM.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

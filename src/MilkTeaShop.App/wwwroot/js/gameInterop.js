@@ -144,8 +144,8 @@ function createAudioPlayer() {
     let isMuted = false;
     let musicEnabled = true;
     let userUnlocked = false;
-    let activeTrackId = "phep_mau_lofi";
-    let activeYoutubeId = LOFI_TRACKS.phep_mau_lofi.youtubeId;
+    let activeTrackId = "milk_tea_afternoon";
+    let activeYoutubeId = null;
     let bgmMasterGain = null;
     let bgmFilter = null;
     let noiseBuffer = null;
@@ -505,15 +505,14 @@ function createAudioPlayer() {
         osc.stop(startAt + duration + 0.02);
     }
 
-    // Khởi tạo sẵn trình phát nhạc có lời YouTube ngay khi trang game sẵn sàng
-    ensureYouTubePlayer();
-
     return {
         unlock() {
             userUnlocked = true;
             ensureContext();
-            ensureYouTubePlayer();
-            syncYoutubePlayback(true);
+            if (canUseVocalYoutube()) {
+                ensureYouTubePlayer();
+                syncYoutubePlayback(true);
+            }
             updateBgmGain();
         },
         setMuted(muted) {
@@ -526,7 +525,7 @@ function createAudioPlayer() {
         },
         syncMusic(trackId, enabled, youtubeVideoId) {
             const nextEnabled = Boolean(enabled);
-            const nextTrack = trackId || "phep_mau_lofi";
+            const nextTrack = trackId || "milk_tea_afternoon";
             const trackDef = LOFI_TRACKS[nextTrack];
             const nextYtId = youtubeVideoId ? youtubeVideoId : (trackDef ? trackDef.youtubeId : null);
 
@@ -542,6 +541,9 @@ function createAudioPlayer() {
                 changed = true;
             }
             if (changed) {
+                if (canUseVocalYoutube()) {
+                    ensureYouTubePlayer();
+                }
                 syncYoutubePlayback(false);
                 updateBgmGain();
             }

@@ -30,7 +30,7 @@ public static class LofiMusicCatalog
     public const string MorningCoffeeId = "morning_coffee_lofi";
     public const string LateNightLampId = "late_night_lamp_lofi";
 
-    public const string DefaultTrackId = PhepMauId;
+    public const string DefaultTrackId = MilkTeaAfternoonId;
 
     public static IReadOnlyList<LofiTrackDefinition> AllTracks { get; } =
     [
@@ -114,5 +114,5 @@ public static class LofiMusicCatalog
     public static LofiTrackDefinition GetTrack(string? trackId) =>
         trackId is not null && TracksById.TryGetValue(trackId, out var track)
             ? track
-            : AllTracks[0];
+            : TracksById[DefaultTrackId];
 }
