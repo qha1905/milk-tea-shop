@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Solution `.NET 10` build sạch bằng `dotnet build` và chạy xanh bộ test xUnit đầu tiên bằng `dotnet test` mà không cần trình duyệt.
-- [ ] Vòng lặp 60 FPS chạy qua `[JSImport]`/`[JSExport]` với đúng một batch lệnh vẽ Canvas 2D mỗi frame, có giới hạn an toàn cho `deltaTime` khi chuyển tab.
-- [ ] Khung Canvas giữ đúng tỷ lệ 16:9 (`1280×720` logic), căn giữa responsive và quy đổi chính xác tọa độ chuột PC lẫn chạm Mobile.
-- [ ] Màn `Menu` hiển thị nút **Chơi mới**; click/chạm vào nút chuyển sang **Serving Phase** với Ngày `1`, đồng hồ đếm ngược từ `90s`, Tiền `$0` và **Reputation** `5/5` Tim.
-- [ ] Đồng hồ trong **Serving Phase** đếm ngược đều theo `deltaTime`, và batch render commands ở cả hai trạng thái `Menu` và `Playing` được kiểm chứng qua seam `GameEngine`.
+- [x] Solution `.NET 10` build sạch bằng `dotnet build` và chạy xanh bộ test xUnit đầu tiên bằng `dotnet test` mà không cần trình duyệt.
+- [x] Vòng lặp 60 FPS chạy qua `[JSImport]`/`[JSExport]` với đúng một batch lệnh vẽ Canvas 2D mỗi frame, có giới hạn an toàn cho `deltaTime` khi chuyển tab.
+- [x] Khung Canvas giữ đúng tỷ lệ 16:9 (`1280×720` logic), căn giữa responsive và quy đổi chính xác tọa độ chuột PC lẫn chạm Mobile.
+- [x] Màn `Menu` hiển thị nút **Chơi mới**; click/chạm vào nút chuyển sang **Serving Phase** với Ngày `1`, đồng hồ đếm ngược từ `90s`, Tiền `$0` và **Reputation** `5/5` Tim.
+- [x] Đồng hồ trong **Serving Phase** đếm ngược đều theo `deltaTime`, và batch render commands ở cả hai trạng thái `Menu` và `Playing` được kiểm chứng qua seam `GameEngine`.
