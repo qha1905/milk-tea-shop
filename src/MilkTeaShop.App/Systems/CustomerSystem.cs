@@ -14,8 +14,18 @@ public sealed class CustomerSystem
     public static double GetTwoItemOrderChance(int day) =>
         Math.Min(0.65, 0.20 + (day - 1) * 0.08);
 
-    public static double GetBasePatienceSeconds(int day, int patienceUpgradeLevel) =>
-        Math.Max(20.0, 30.0 - (day - 1) * 1.2) * (1.0 + 0.20 * patienceUpgradeLevel);
+    public static double GetBasePatienceSeconds(int day, int patienceUpgradeLevel)
+    {
+        // Kéo dài thời gian chờ ở 3 ngày đầu (Ngày 1: 55s, Ngày 2: 45s, Ngày 3: 36s) để người mới thoải mái làm quen
+        var basePatience = day switch
+        {
+            <= 1 => 55.0,
+            2 => 45.0,
+            3 => 36.0,
+            _ => Math.Max(20.0, 30.0 - (day - 1) * 1.2)
+        };
+        return basePatience * (1.0 + 0.20 * patienceUpgradeLevel);
+    }
 
     public void Update(
         GameSessionState session,

@@ -66,7 +66,7 @@ public class DrinkServingTests
 
         var firstCustomer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Single(firstCustomer.Order.Items);
-        Assert.Equal(30.0, firstCustomer.MaxPatience, precision: 2);
+        Assert.Equal(55.0, firstCustomer.MaxPatience, precision: 2);
         Assert.True(firstCustomer.EnterProgress < 1.0);
 
         // Sau 0.5s tiếp theo: hoàn tất hoạt ảnh bước vào quầy và hiển thị trên Canvas
@@ -120,24 +120,24 @@ public class DrinkServingTests
         var greenBatch = engine.Render();
         Assert.Contains(greenBatch.Commands, c => c.Kind == RenderCommandKind.RoundRect && c.Fill == "#4CAF50");
 
-        // Sau 12.0s -> còn 18.0/30.0 = 60% -> vẫn Xanh (>= 60%)
-        AdvanceSeconds(engine, 12.0);
+        // Sau 22.0s -> còn 33.0/55.0 = 60% -> vẫn Xanh (>= 60%)
+        AdvanceSeconds(engine, 22.0);
         Assert.Equal(PatienceLevel.Green, customer.PatienceLevel);
 
-        // Thêm 0.1s -> còn 17.9/30.0 = 59.67% -> Vàng (30%..59.9%)
+        // Thêm 0.1s -> còn 32.9/55.0 = 59.82% -> Vàng (30%..59.9%)
         AdvanceSeconds(engine, 0.1);
         Assert.Equal(PatienceLevel.Yellow, customer.PatienceLevel);
         var yellowBatch = engine.Render();
         Assert.Contains(yellowBatch.Commands, c => c.Kind == RenderCommandKind.RoundRect && c.Fill == "#F4B942");
 
-        // Thêm 9.0s -> còn 8.9/30.0 = 29.67% -> Đỏ (< 30%)
-        AdvanceSeconds(engine, 9.0);
+        // Thêm 16.5s -> còn 16.4/55.0 = 29.82% -> Đỏ (< 30%)
+        AdvanceSeconds(engine, 16.5);
         Assert.Equal(PatienceLevel.Red, customer.PatienceLevel);
         var redBatch = engine.Render();
         Assert.Contains(redBatch.Commands, c => c.Kind == RenderCommandKind.RoundRect && c.Fill == "#E05A47");
 
-        // Chờ hết 8.9s còn lại -> khách rời đi, trừ 1 Tim Reputation, phát CustomerAngry
-        AdvanceSeconds(engine, 8.9);
+        // Chờ hết 16.4s còn lại -> khách rời đi, trừ 1 Tim Reputation, phát CustomerAngry
+        AdvanceSeconds(engine, 16.4);
         Assert.Null(engine.Session.CustomerSlots[customer.SlotIndex]);
         Assert.Equal(4, engine.Session.Reputation);
         Assert.Equal(1, engine.Session.CustomersLost);
@@ -329,8 +329,8 @@ public class DrinkServingTests
         var customer2 = Assert.Single(engine2.Session.CustomerSlots, c => c != null)!;
         ClickHitbox(engine2, HitboxIds.ConfirmOrderButton);
 
-        // Chờ khách đi ra bàn (0.60s) + 14s để PatienceRatio < 0.60 (còn <= 16/30 = 53.3%)
-        AdvanceSeconds(engine2, 15.0);
+        // Chờ khách đi ra bàn (0.60s) + 23.4s để PatienceRatio < 0.60 (còn <= 32/55 = 58.2%)
+        AdvanceSeconds(engine2, 24.0);
         Assert.True(customer2.PatienceRatio < 0.60);
 
         ClickHitbox(engine2, HitboxIds.DrinkSize(DrinkSize.Medium));
@@ -518,7 +518,7 @@ public class DrinkServingTests
         // Day 3:
         // SpawnInterval = max(4.5, 9.0 - 2 * 0.6) = 7.8s
         // TwoItemChance = min(0.65, 0.20 + 2 * 0.08) = 0.36 -> random 0.30 < 0.36 => 2 items
-        // MaxPatience with PatienceUpgradeLevel=1: max(20.0, 30.0 - 2 * 1.2) * (1 + 0.20 * 1) = 27.6 * 1.2 = 33.12s
+        // MaxPatience with PatienceUpgradeLevel=1: 36.0 * (1 + 0.20 * 1) = 43.2s
         // BrewDuration with DrinkSpeedUpgradeLevel=1: 2.2 * (1 - 0.15 * 1) = 1.87s
         var engine = CreateStartedEngine(new FakeRandomSource(doubleValue: 0.30, intValue: 0));
         engine.Session.Day = 3;
@@ -528,7 +528,7 @@ public class DrinkServingTests
         AdvanceSeconds(engine, 1.5);
         var customer1 = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(2, customer1.Order.Items.Count);
-        Assert.Equal(33.12, customer1.MaxPatience, precision: 2);
+        Assert.Equal(43.2, customer1.MaxPatience, precision: 2);
         ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
 
         // Khách thứ 2 xuất hiện sau 7.8s
@@ -548,5 +548,25 @@ public class DrinkServingTests
         AdvanceSeconds(engine, 1.9);
         Assert.False(engine.Session.DrinkStation.IsBrewing);
         Assert.Equal(1, engine.Session.DrinkStation.DrinkCounterCount);
+    }
+
+    [Fact]
+    public void EarlyDays_ProvideLongerCustomerAndShipperPatience_ThenRampToStandardDifficulty()
+    {
+        // Khách tại quán: Ngày 1 (55s) > Ngày 2 (45s) > Ngày 3 (36s) > Ngày 4 (26.4s)
+        Assert.Equal(55.0, MilkTeaShop.App.Systems.CustomerSystem.GetBasePatienceSeconds(1, 0), precision: 2);
+        Assert.Equal(45.0, MilkTeaShop.App.Systems.CustomerSystem.GetBasePatienceSeconds(2, 0), precision: 2);
+        Assert.Equal(36.0, MilkTeaShop.App.Systems.CustomerSystem.GetBasePatienceSeconds(3, 0), precision: 2);
+        Assert.Equal(26.4, MilkTeaShop.App.Systems.CustomerSystem.GetBasePatienceSeconds(4, 0), precision: 2);
+
+        // Shipper Online: Ngày 1 (60s chờ + 30s nhận đơn) > Ngày 2 (50s + 25s) > Ngày 3 (42s + 20s) > Ngày 4 (34.4s + 20s)
+        Assert.Equal(60.0, MilkTeaShop.App.Systems.OnlineOrderSystem.GetShipperPatienceSeconds(1, 0), precision: 2);
+        Assert.Equal(50.0, MilkTeaShop.App.Systems.OnlineOrderSystem.GetShipperPatienceSeconds(2, 0), precision: 2);
+        Assert.Equal(42.0, MilkTeaShop.App.Systems.OnlineOrderSystem.GetShipperPatienceSeconds(3, 0), precision: 2);
+        Assert.Equal(34.4, MilkTeaShop.App.Systems.OnlineOrderSystem.GetShipperPatienceSeconds(4, 0), precision: 2);
+
+        Assert.Equal(30.0, MilkTeaShop.App.Systems.OnlineOrderSystem.GetAcceptTimeoutSeconds(1), precision: 2);
+        Assert.Equal(25.0, MilkTeaShop.App.Systems.OnlineOrderSystem.GetAcceptTimeoutSeconds(2), precision: 2);
+        Assert.Equal(20.0, MilkTeaShop.App.Systems.OnlineOrderSystem.GetAcceptTimeoutSeconds(3), precision: 2);
     }
 }

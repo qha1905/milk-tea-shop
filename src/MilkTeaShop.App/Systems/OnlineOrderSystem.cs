@@ -8,11 +8,31 @@ namespace MilkTeaShop.App.Systems;
 /// </summary>
 public sealed class OnlineOrderSystem
 {
-    public static double GetSpawnIntervalSeconds(int day) =>
-        Math.Max(8.5, 14.5 - (day - 1) * 0.8);
+    public static double GetSpawnIntervalSeconds(int day) => day switch
+    {
+        <= 1 => 18.0,
+        2 => 16.0,
+        _ => Math.Max(8.5, 14.5 - (day - 1) * 0.8)
+    };
 
-    public static double GetShipperPatienceSeconds(int day, int patienceUpgradeLevel) =>
-        Math.Max(26.0, 38.0 - (day - 1) * 1.2) * (1.0 + 0.20 * patienceUpgradeLevel);
+    public static double GetAcceptTimeoutSeconds(int day) => day switch
+    {
+        <= 1 => 30.0,
+        2 => 25.0,
+        _ => GameConstants.OnlineOrderAcceptTimeoutSeconds
+    };
+
+    public static double GetShipperPatienceSeconds(int day, int patienceUpgradeLevel)
+    {
+        var basePatience = day switch
+        {
+            <= 1 => 60.0,
+            2 => 50.0,
+            3 => 42.0,
+            _ => Math.Max(26.0, 38.0 - (day - 1) * 1.2)
+        };
+        return basePatience * (1.0 + 0.20 * patienceUpgradeLevel);
+    }
 
     public void Update(
         GameSessionState session,
@@ -244,6 +264,7 @@ public sealed class OnlineOrderSystem
         var order = BuildOnlineOrder(session, random);
         var maxPatience = GetShipperPatienceSeconds(session.Day, session.PatienceUpgradeLevel);
 
+        var maxAcceptTime = GetAcceptTimeoutSeconds(session.Day);
         session.OnlineOrderSlots[emptySlot] = new OnlineOrderState
         {
             SlotIndex = emptySlot,
@@ -251,8 +272,8 @@ public sealed class OnlineOrderSystem
             Brand = brand,
             Order = order,
             Phase = OnlineOrderPhase.PendingAccept,
-            MaxAcceptTime = GameConstants.OnlineOrderAcceptTimeoutSeconds,
-            AcceptTimeRemaining = GameConstants.OnlineOrderAcceptTimeoutSeconds,
+            MaxAcceptTime = maxAcceptTime,
+            AcceptTimeRemaining = maxAcceptTime,
             ArriveProgress = 0.0,
             MaxPatience = maxPatience,
             Patience = maxPatience

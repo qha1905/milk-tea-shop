@@ -879,16 +879,16 @@ public class NewShopExperienceTests
         var engine = new GameEngine(new SequenceRandomSource([0.5, 0.5, 0.5], [0, 0, 0, 0, 0, 0, 0, 2, 0, 0]), storage);
         ClickHitbox(engine, HitboxIds.NewGameButton);
 
-        // Đơn ShopeeFood nổ lúc 11.5s -> bỏ qua 20.1s -> hết hạn nhận an toàn, giữ nguyên 5 Tim
+        // Đơn ShopeeFood nổ lúc 11.5s -> bỏ qua 30.1s -> hết hạn nhận an toàn, giữ nguyên 5 Tim
         AdvanceSeconds(engine, 11.6);
         var shopeeOrder = Assert.Single(engine.Session.OnlineOrderSlots, o => o != null)!;
         Assert.Equal(DeliveryBrand.ShopeeFood, shopeeOrder.Brand);
 
-        AdvanceSeconds(engine, 20.1);
+        AdvanceSeconds(engine, 30.1);
         Assert.Null(engine.Session.OnlineOrderSlots[0]);
         Assert.Equal(5, engine.Session.Reputation);
 
-        // Đơn thứ 2 là Xanh SM (vì OnlineOrderSpawnTimer đã reset 14.5s từ lúc 11.5s -> nổ vào khoảng 26.0s ở Slot 1)
+        // Đơn thứ 2 là Xanh SM (vì OnlineOrderSpawnTimer Ngày 1 là 18.0s từ lúc 11.5s -> nổ lúc 29.5s ở Slot 1)
         var xanhSmOrder = Assert.Single(engine.Session.OnlineOrderSlots, o => o != null)!;
         Assert.Equal(DeliveryBrand.XanhSM, xanhSmOrder.Brand);
         ClickHitbox(engine, HitboxIds.AcceptOnlineOrder(xanhSmOrder.SlotIndex));
