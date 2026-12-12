@@ -421,4 +421,152 @@ public class SaveSystemAndGameOverTests
         Assert.Equal(GameState.GameOver, engine.State);
         AssertBatchValid(engine.Render());
     }
+
+    [Fact]
+    public void MidDayAutoSave_PreservesExactProgressAcrossReloadAndShop_WithoutBreakingStartOfDayRetry()
+    {
+        var storage = new InMemoryStorageAdapter();
+        var engine = new GameEngine(new FakeRandomSource(), storage);
+
+        StartNewGameIntoPlaying(engine);
+
+        // Mô phỏng chơi giữa Ngày 1 giống phiên iPhone thực tế: ~20:19, 365.000đ, Cấp 6, 4/5 Tim, 2 đơn online
+        engine.Session.TimeRemaining = 10.0;
+        engine.Session.Money = 365_000;
+        engine.Session.DayRevenue = 365_000;
+        engine.Session.CustomersServed = 16;
+        engine.Session.TotalCustomersServed = 16;
+        engine.Session.OnlineOrdersCompleted = 2;
+        engine.Session.TotalOnlineOrdersCompleted = 2;
+        engine.Session.Reputation = 4;
+
+        // Cho chạy 1 frame -> bộ tự động lưu giữa ngày phát hiện thay đổi & ghi ngay lập tức
+        engine.Update(0.05, InputState.Empty);
+        Assert.NotNull(storage.Load(GameConstants.MidDaySaveStorageKey));
+
+        // Giả lập người chơi thoát Safari / tải lại trang hoàn toàn -> tạo GameEngine mới
+        var reloaded = new GameEngine(new FakeRandomSource(), storage);
+        Assert.True(reloaded.HasValidSave);
+        Assert.NotNull(reloaded.SaveSummaryText);
+        Assert.Contains("365.000đ", reloaded.SaveSummaryText!);
+        Assert.Contains("4/5 ♥", reloaded.SaveSummaryText!);
+
+        var menuBatch = reloaded.Render();
+        Assert.Contains(menuBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == reloaded.SaveSummaryText);
+
+        ClickHitbox(reloaded, HitboxIds.ContinueButton);
+
+        Assert.Equal(GameState.Playing, reloaded.State);
+        Assert.Equal(1, reloaded.Session.Day);
+        Assert.Equal(365_000, reloaded.Session.Money);
+        Assert.Equal(365_000, reloaded.Session.DayRevenue);
+        Assert.Equal(4, reloaded.Session.Reputation);
+        Assert.Equal(6, reloaded.Session.ShopLevel);
+        Assert.Equal(16, reloaded.Session.CustomersServed);
+        Assert.Equal(2, reloaded.Session.OnlineOrdersCompleted);
+        Assert.InRange(reloaded.Session.TimeRemaining, 9.5, 10.1);
+
+        // Đóng quán sang Shop, mua 1 nâng cấp rồi thoát ra vào lại -> khôi phục thẳng vào Shop với tiền & nâng cấp đã mua
+        reloaded.Session.TimeRemaining = 0.02;
+        reloaded.Update(0.05, InputState.Empty);
+        ClickHitbox(reloaded, HitboxIds.CloseShopButton);
+        Assert.Equal(GameState.Shop, reloaded.State);
+
+        ClickHitbox(reloaded, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId)); // -60.000đ => 305.000đ
+        Assert.Equal(305_000, reloaded.Session.Money);
+        Assert.Equal(1, reloaded.Session.DrinkSpeedUpgradeLevel);
+
+        var reloadedInShop = new GameEngine(new FakeRandomSource(), storage);
+        Assert.True(reloadedInShop.HasValidSave);
+        Assert.Contains("Tổng kết Ngày 1", reloadedInShop.SaveSummaryText!);
+        ClickHitbox(reloadedInShop, HitboxIds.ContinueButton);
+
+        Assert.Equal(GameState.Shop, reloadedInShop.State);
+        Assert.Equal(305_000, reloadedInShop.Session.Money);
+        Assert.Equal(1, reloadedInShop.Session.DrinkSpeedUpgradeLevel);
+
+        // Sang Ngày 2 -> xóa bản lưu giữa ngày cũ & ghi checkpoint đầu Ngày 2
+        ClickHitbox(reloadedInShop, HitboxIds.NextDayButton);
+        Assert.Equal(GameState.Playing, reloadedInShop.State);
+        Assert.Equal(2, reloadedInShop.Session.Day);
+        Assert.Null(storage.Load(GameConstants.MidDaySaveStorageKey));
+
+        // Kiểm tra hàm SaveNow() chủ động (visibilitychange/pagehide) cũng lưu đúng giữa Ngày 2
+        AdvanceSeconds(reloadedInShop, 1.0);
+        reloadedInShop.Session.Money = 345_000;
+        reloadedInShop.SaveMidDayProgress();
+
+        var afterPageHide = new GameEngine(new FakeRandomSource(), storage);
+        ClickHitbox(afterPageHide, HitboxIds.ContinueButton);
+        Assert.Equal(2, afterPageHide.Session.Day);
+        Assert.Equal(345_000, afterPageHide.Session.Money);
+        Assert.InRange(afterPageHide.Session.TimeRemaining, 178.5, 179.5);
+    }
+
+    [Fact]
+    public void MobileEnlargedTouchButtons_MeetMinimumTouchTargetSizes_AndDoNotOverlap()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new FakeRandomSource(), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        // Mở khóa toàn bộ món + có khách đứng quầy + có đơn Online đang chờ nhận
+        engine.Session.UnlockedMenuItemIds.Add(MenuCatalog.DrinkMatchaCheeseId);
+        engine.Session.UnlockedMenuItemIds.Add(MenuCatalog.SnackCheeseFriesId);
+        AdvanceSeconds(engine, 1.6);
+        engine.Session.OnlineOrderSlots[0] = new OnlineOrderState
+        {
+            SlotIndex = 0,
+            OrderSequence = 1,
+            Brand = DeliveryBrand.GrabFood,
+            Phase = OnlineOrderPhase.PendingAccept,
+            AcceptTimeRemaining = 18.0,
+            MaxAcceptTime = 20.0,
+            Patience = 35.0,
+            MaxPatience = 35.0,
+            Order = new CustomerOrder([new OrderItemState(MenuCatalog.DrinkPearlMilkTeaId, DrinkSize.Medium)])
+        };
+
+        var batch = engine.Render();
+
+        Hitbox Find(string id) => Assert.Single(batch.Hitboxes, h => h.Id == id);
+
+        var confirmBtn = Find(HitboxIds.ConfirmOrderButton);
+        Assert.True(confirmBtn.Width >= 140 && confirmBtn.Height >= 50);
+
+        var acceptOnlineBtn = Find(HitboxIds.AcceptOnlineOrder(0));
+        Assert.True(acceptOnlineBtn.Width >= 160 && acceptOnlineBtn.Height >= 34);
+
+        var clearBtn = Find(HitboxIds.ClearDrinkButton);
+        var brewBtn = Find(HitboxIds.BrewDrinkButton);
+        Assert.True(clearBtn.Width >= 114 && clearBtn.Height >= 48);
+        Assert.True(brewBtn.Width >= 136 && brewBtn.Height >= 48);
+        Assert.True(clearBtn.X + clearBtn.Width < brewBtn.X);
+
+        var hudBtns = batch.Hitboxes.Where(h =>
+            h.Id is HitboxIds.HudMusicButton or HitboxIds.HudTutorialButton or HitboxIds.RecipeBookButton
+                or HitboxIds.MuteButton or HitboxIds.PauseButton).ToList();
+        Assert.Equal(5, hudBtns.Count);
+        Assert.All(hudBtns, b => Assert.True(b.Height >= 48));
+
+        var ingredientBtns = batch.Hitboxes.Where(h => h.Id.StartsWith(HitboxIds.IngredientPrefix, StringComparison.Ordinal)).ToList();
+        Assert.Equal(12, ingredientBtns.Count);
+        Assert.All(ingredientBtns, b => Assert.True(b.Width >= 134 && b.Height >= 32));
+
+        var sizeBtns = batch.Hitboxes.Where(h => h.Id.StartsWith(HitboxIds.DrinkSizePrefix, StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, sizeBtns.Count);
+        Assert.All(sizeBtns, b => Assert.True(b.Width >= 120 && b.Height >= 40));
+
+        var snackBtns = batch.Hitboxes.Where(h => h.Id.StartsWith(HitboxIds.SnackButtonPrefix, StringComparison.Ordinal)).ToList();
+        Assert.Equal(5, snackBtns.Count);
+        Assert.All(snackBtns, b => Assert.True(b.Height >= 64));
+
+        // Đảm bảo mọi nút trong toàn bộ màn hình nằm gọn trong 1280x720
+        Assert.All(batch.Hitboxes, h =>
+        {
+            Assert.True(h.X >= 0 && h.X + h.Width <= GameConstants.LogicalWidth);
+            Assert.True(h.Y >= 0 && h.Y + h.Height <= GameConstants.LogicalHeight);
+        });
+    }
 }

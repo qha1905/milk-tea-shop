@@ -13,7 +13,8 @@ internal sealed class RenderContext
         GameSessionState session,
         InputState input,
         bool hasValidSave = false,
-        bool isFirstTimeTutorial = false)
+        bool isFirstTimeTutorial = false,
+        string? saveSummaryText = null)
     {
         Commands = commands;
         Hitboxes = hitboxes;
@@ -21,6 +22,7 @@ internal sealed class RenderContext
         Input = input;
         HasValidSave = hasValidSave;
         IsFirstTimeTutorial = isFirstTimeTutorial;
+        SaveSummaryText = saveSummaryText;
     }
 
     public List<RenderCommand>? Commands { get; }
@@ -29,6 +31,7 @@ internal sealed class RenderContext
     public InputState Input { get; }
     public bool HasValidSave { get; }
     public bool IsFirstTimeTutorial { get; }
+    public string? SaveSummaryText { get; }
 
     public bool ShouldDraw => Commands is not null;
 

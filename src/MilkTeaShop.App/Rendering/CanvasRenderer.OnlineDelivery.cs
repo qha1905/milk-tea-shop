@@ -14,7 +14,7 @@ public sealed partial class CanvasRenderer
         new(HitboxIds.OnlineOrderSlot(slotIndex), 828.0, 109.0 + slotIndex * 117.0, 172.0, 112.0);
 
     private static Hitbox GetAcceptOnlineOrderHitbox(int slotIndex) =>
-        new(HitboxIds.AcceptOnlineOrder(slotIndex), 838.0, 189.0 + slotIndex * 117.0, 152.0, 26.0);
+        new(HitboxIds.AcceptOnlineOrder(slotIndex), 833.0, 183.0 + slotIndex * 117.0, 162.0, 34.0);
 
     private static void RenderOnlineDeliveryZone(RenderContext ctx)
     {
@@ -122,44 +122,44 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRoundRect(cardBox.X, cardBox.Y, cardBox.Width, cardBox.Height, 11, brand.SoftBgColor, brand.PrimaryColor, strokeWidth));
 
         // Dải thương hiệu + giá tiền
-        ctx.Draw(RenderCommand.DrawRoundRect(cardBox.X + 6, cardBox.Y + 6, 82, 19, 6, brand.PrimaryColor));
-        ctx.Draw(RenderCommand.DrawText(brand.Name, cardBox.X + 47, cardBox.Y + 15.5, UiFont("700 10px"), brand.BadgeTextColor, "center", "middle"));
+        ctx.Draw(RenderCommand.DrawRoundRect(cardBox.X + 6, cardBox.Y + 5, 82, 18, 6, brand.PrimaryColor));
+        ctx.Draw(RenderCommand.DrawText(brand.Name, cardBox.X + 47, cardBox.Y + 14, UiFont("700 10px"), brand.BadgeTextColor, "center", "middle"));
 
         ctx.Draw(RenderCommand.DrawText(
             $"Mới! {CurrencyFormatter.FormatShortVnd(order.Order.TotalPrice)}",
             cardBox.X + cardBox.Width - 8,
-            cardBox.Y + 15.5,
+            cardBox.Y + 14,
             UiFont("700 10px"),
             brand.DarkAccentColor,
             "right",
             "middle"));
 
-        // Danh sách món của đơn online
-        RenderOnlineOrderItemsList(ctx, cardBox.X + 10, cardBox.Y + 31, cardBox.Width - 20, order.Order);
+        // Danh sách món của đơn online (gọn hơn để nhường chiều cao cho nút Nhận đơn to dễ bấm trên điện thoại)
+        RenderOnlineOrderItemsList(ctx, cardBox.X + 8, cardBox.Y + 26, cardBox.Width - 16, order.Order, rowStep: 19.0, rowHeight: 16.5);
 
         // Thanh đếm ngược thời gian nhận đơn
         RenderProgressBar(
             ctx,
-            cardBox.X + 10,
-            cardBox.Y + 69,
-            cardBox.Width - 20,
-            7,
+            cardBox.X + 8,
+            cardBox.Y + 66,
+            cardBox.Width - 16,
+            6,
             order.AcceptRatio,
             brand.PrimaryColor,
             trackFill: "#E8D5C4",
             trackStroke: brand.DarkAccentColor,
-            trackRadius: 3.5,
+            trackRadius: 3.0,
             padding: 1);
 
-        // Nút Nhận đơn online nổi bật
+        // Nút Nhận đơn online phóng lớn dễ thao tác trên điện thoại
         var hovered = ctx.IsHovered(acceptBox);
         var btnFill = hovered ? brand.DarkAccentColor : brand.PrimaryColor;
-        ctx.Draw(RenderCommand.DrawRoundRect(acceptBox.X, acceptBox.Y, acceptBox.Width, acceptBox.Height, 7, btnFill, "#FFFFFF", 1.3));
+        ctx.Draw(RenderCommand.DrawRoundRect(acceptBox.X, acceptBox.Y, acceptBox.Width, acceptBox.Height, 8, btnFill, "#FFFFFF", 1.5));
         ctx.Draw(RenderCommand.DrawText(
             "✓ Nhận đơn Online",
             acceptBox.X + acceptBox.Width / 2.0,
             acceptBox.Y + acceptBox.Height / 2.0,
-            UiFont("700 10.5px"),
+            UiFont("700 11.5px"),
             brand.BadgeTextColor,
             "center",
             "middle"));
@@ -244,21 +244,24 @@ public sealed partial class CanvasRenderer
         double x,
         double startY,
         double width,
-        CustomerOrder order)
+        CustomerOrder order,
+        double rowStep = 21.0,
+        double rowHeight = 18.0)
     {
         for (var i = 0; i < order.Items.Count; i++)
         {
             var item = order.Items[i];
             var menu = MenuCatalog.GetMenuItem(item.MenuItemId);
-            var rowY = startY + i * 21.0;
+            var rowY = startY + i * rowStep;
+            var midY = rowY + rowHeight / 2.0;
 
             ctx.Draw(RenderCommand.DrawRoundRect(
-                x, rowY, width, 18.0, 5,
+                x, rowY, width, rowHeight, 5,
                 item.IsCompleted ? "#E8F5E9" : "#FFFFFF",
                 item.IsCompleted ? "#4CAF50" : "#DEC3A8",
                 1.0));
 
-            ctx.Draw(RenderCommand.DrawCircle(x + 8.5, rowY + 9.0, 4.2, menu.PrimaryColor, "#5C3D2E", 1.0));
+            ctx.Draw(RenderCommand.DrawCircle(x + 8.5, midY, 4.0, menu.PrimaryColor, "#5C3D2E", 1.0));
 
             var shortName = MenuCatalog.GetShortItemName(item.MenuItemId);
             var sizeSuffix = item.DrinkSize is { } s ? $" [{MenuCatalog.GetDrinkSizeCode(s)}]" : string.Empty;
@@ -266,7 +269,7 @@ public sealed partial class CanvasRenderer
             ctx.Draw(RenderCommand.DrawText(
                 label,
                 x + 16.5,
-                rowY + 9.0,
+                midY,
                 UiFont("700 9.5px"),
                 item.IsCompleted ? "#2E7D32" : "#5C3D2E",
                 "left",

@@ -3,19 +3,18 @@ using System.Text.Json.Serialization;
 namespace MilkTeaShop.App.Models;
 
 /// <summary>
-/// Loại lệnh vẽ Canvas 2D thuần dữ liệu.
+/// Loại lệnh vẽ Canvas 2D thuần dữ liệu (tuần tự hóa thành số nguyên gọn nhẹ để giảm tải JSON cho mobile).
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<RenderCommandKind>))]
 public enum RenderCommandKind
 {
-    Rect,
-    RoundRect,
-    Circle,
-    Arc,
-    Line,
-    Text,
-    GradientRect,
-    Heart
+    Rect = 0,
+    RoundRect = 1,
+    Circle = 2,
+    Arc = 3,
+    Line = 4,
+    Text = 5,
+    GradientRect = 6,
+    Heart = 7
 }
 
 /// <summary>
@@ -23,24 +22,43 @@ public enum RenderCommandKind
 /// </summary>
 public sealed record RenderCommand
 {
+    [JsonPropertyName("k")]
     public required RenderCommandKind Kind { get; init; }
+    [JsonPropertyName("x")]
     public double X { get; init; }
+    [JsonPropertyName("y")]
     public double Y { get; init; }
+    [JsonPropertyName("w")]
     public double Width { get; init; }
+    [JsonPropertyName("h")]
     public double Height { get; init; }
+    [JsonPropertyName("x2")]
     public double X2 { get; init; }
+    [JsonPropertyName("y2")]
     public double Y2 { get; init; }
+    [JsonPropertyName("r")]
     public double Radius { get; init; }
+    [JsonPropertyName("sa")]
     public double StartAngle { get; init; }
+    [JsonPropertyName("ea")]
     public double EndAngle { get; init; }
+    [JsonPropertyName("a")]
     public double? Alpha { get; init; }
+    [JsonPropertyName("f")]
     public string? Fill { get; init; }
+    [JsonPropertyName("fe")]
     public string? FillEnd { get; init; }
+    [JsonPropertyName("s")]
     public string? Stroke { get; init; }
+    [JsonPropertyName("lw")]
     public double LineWidth { get; init; }
+    [JsonPropertyName("t")]
     public string? Text { get; init; }
+    [JsonPropertyName("fn")]
     public string? Font { get; init; }
+    [JsonPropertyName("al")]
     public string? Align { get; init; }
+    [JsonPropertyName("bl")]
     public string? Baseline { get; init; }
 
     public static RenderCommand DrawRect(double x, double y, double width, double height, string fill, string? stroke = null, double lineWidth = 0, double? alpha = null) =>

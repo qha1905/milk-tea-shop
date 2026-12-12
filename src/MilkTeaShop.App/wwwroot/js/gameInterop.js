@@ -434,14 +434,21 @@ function createAudioPlayer() {
     }
 
     function scheduleLofiSteps() {
-        if (!audioCtx || audioCtx.state !== "running" || isMuted || !musicEnabled) {
+        if (!audioCtx || audioCtx.state !== "running" || isMuted || !musicEnabled || document.hidden) {
             return;
         }
 
-        const track = LOFI_TRACKS[activeTrackId] || LOFI_TRACKS.phep_mau_lofi;
+        const track = LOFI_TRACKS[activeTrackId] || LOFI_TRACKS.milk_tea_afternoon;
         const eighthDur = 60.0 / track.bpm / 2.0;
 
-        while (nextStepTime < audioCtx.currentTime + 0.28) {
+        // Chống treo Safari khi quay lại tab sau khi khóa màn hình: không tạo hàng trăm node âm thanh bù thời gian trôi qua
+        if (nextStepTime < audioCtx.currentTime - 0.15) {
+            nextStepTime = audioCtx.currentTime + 0.05;
+        }
+
+        let scheduled = 0;
+        while (nextStepTime < audioCtx.currentTime + 0.28 && scheduled < 4) {
+            scheduled++;
             const barIndex = Math.floor(stepIndex / 8) % track.chords.length;
             const beatStep = stepIndex % 8;
             const swingOffset = beatStep % 2 === 1 ? eighthDur * 0.12 : 0;
@@ -621,115 +628,210 @@ function drawRoundRectPath(ctx, x, y, w, h, r) {
 }
 
 function executeCommands(ctx, commands, logicalWidth, logicalHeight) {
-    ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+    let curAlpha = 1;
+    let curFill = null;
+    let curStroke = null;
+    let curLineWidth = -1;
+    let curFont = "";
+    let curAlign = "";
+    let curBaseline = "";
+
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "round";
 
     for (let i = 0; i < commands.length; i++) {
         const cmd = commands[i];
-        const hasAlpha = cmd.alpha !== undefined && cmd.alpha !== null && cmd.alpha < 1;
-        if (hasAlpha) {
-            ctx.save();
-            ctx.globalAlpha = Math.max(0, cmd.alpha);
+        const nextAlpha = cmd.a !== undefined && cmd.a !== null
+            ? (cmd.a < 0 ? 0 : (cmd.a > 1 ? 1 : cmd.a))
+            : 1;
+        if (nextAlpha !== curAlpha) {
+            ctx.globalAlpha = nextAlpha;
+            curAlpha = nextAlpha;
         }
 
-        switch (cmd.kind) {
-            case "Rect":
-                if (cmd.fill) {
-                    ctx.fillStyle = cmd.fill;
-                    ctx.fillRect(cmd.x, cmd.y, cmd.width, cmd.height);
-                }
-                if (cmd.stroke && cmd.lineWidth > 0) {
-                    ctx.strokeStyle = cmd.stroke;
-                    ctx.lineWidth = cmd.lineWidth;
-                    ctx.strokeRect(cmd.x, cmd.y, cmd.width, cmd.height);
-                }
-                break;
+        const k = cmd.k || 0;
+        const x = cmd.x || 0;
+        const y = cmd.y || 0;
 
-            case "RoundRect":
-                drawRoundRectPath(ctx, cmd.x, cmd.y, cmd.width, cmd.height, cmd.radius);
-                if (cmd.fill) {
-                    ctx.fillStyle = cmd.fill;
-                    ctx.fill();
+        switch (k) {
+            case 0: { // Rect
+                const w = cmd.w || 0;
+                const h = cmd.h || 0;
+                if (cmd.f) {
+                    if (cmd.f !== curFill) {
+                        ctx.fillStyle = cmd.f;
+                        curFill = cmd.f;
+                    }
+                    ctx.fillRect(x, y, w, h);
                 }
-                if (cmd.stroke && cmd.lineWidth > 0) {
-                    ctx.strokeStyle = cmd.stroke;
-                    ctx.lineWidth = cmd.lineWidth;
-                    ctx.stroke();
+                if (cmd.s && cmd.lw > 0) {
+                    if (cmd.s !== curStroke) {
+                        ctx.strokeStyle = cmd.s;
+                        curStroke = cmd.s;
+                    }
+                    if (cmd.lw !== curLineWidth) {
+                        ctx.lineWidth = cmd.lw;
+                        curLineWidth = cmd.lw;
+                    }
+                    ctx.strokeRect(x, y, w, h);
                 }
-                break;
-
-            case "GradientRect": {
-                const grad = ctx.createLinearGradient(cmd.x, cmd.y, cmd.x, cmd.y + cmd.height);
-                grad.addColorStop(0, cmd.fill || "#FFFFFF");
-                grad.addColorStop(1, cmd.fillEnd || cmd.fill || "#FFFFFF");
-                ctx.fillStyle = grad;
-                ctx.fillRect(cmd.x, cmd.y, cmd.width, cmd.height);
                 break;
             }
 
-            case "Circle":
-                ctx.beginPath();
-                ctx.arc(cmd.x, cmd.y, cmd.radius, 0, Math.PI * 2);
-                if (cmd.fill) {
-                    ctx.fillStyle = cmd.fill;
+            case 1: { // RoundRect
+                drawRoundRectPath(ctx, x, y, cmd.w || 0, cmd.h || 0, cmd.r || 0);
+                if (cmd.f) {
+                    if (cmd.f !== curFill) {
+                        ctx.fillStyle = cmd.f;
+                        curFill = cmd.f;
+                    }
                     ctx.fill();
                 }
-                if (cmd.stroke && cmd.lineWidth > 0) {
-                    ctx.strokeStyle = cmd.stroke;
-                    ctx.lineWidth = cmd.lineWidth;
+                if (cmd.s && cmd.lw > 0) {
+                    if (cmd.s !== curStroke) {
+                        ctx.strokeStyle = cmd.s;
+                        curStroke = cmd.s;
+                    }
+                    if (cmd.lw !== curLineWidth) {
+                        ctx.lineWidth = cmd.lw;
+                        curLineWidth = cmd.lw;
+                    }
                     ctx.stroke();
                 }
                 break;
+            }
 
-            case "Arc":
+            case 2: { // Circle
                 ctx.beginPath();
-                ctx.arc(cmd.x, cmd.y, cmd.radius, cmd.startAngle || 0, cmd.endAngle || Math.PI);
-                if (cmd.fill) {
-                    ctx.fillStyle = cmd.fill;
+                ctx.arc(x, y, cmd.r || 0, 0, Math.PI * 2);
+                if (cmd.f) {
+                    if (cmd.f !== curFill) {
+                        ctx.fillStyle = cmd.f;
+                        curFill = cmd.f;
+                    }
                     ctx.fill();
                 }
-                if (cmd.stroke && cmd.lineWidth > 0) {
-                    ctx.strokeStyle = cmd.stroke;
-                    ctx.lineWidth = cmd.lineWidth;
-                    ctx.lineCap = "round";
+                if (cmd.s && cmd.lw > 0) {
+                    if (cmd.s !== curStroke) {
+                        ctx.strokeStyle = cmd.s;
+                        curStroke = cmd.s;
+                    }
+                    if (cmd.lw !== curLineWidth) {
+                        ctx.lineWidth = cmd.lw;
+                        curLineWidth = cmd.lw;
+                    }
                     ctx.stroke();
                 }
                 break;
+            }
 
-            case "Line":
+            case 3: { // Arc
                 ctx.beginPath();
-                ctx.moveTo(cmd.x, cmd.y);
-                ctx.lineTo(cmd.x2, cmd.y2);
-                ctx.strokeStyle = cmd.stroke || "#000000";
-                ctx.lineWidth = cmd.lineWidth || 1;
-                ctx.lineCap = "round";
+                ctx.arc(x, y, cmd.r || 0, cmd.sa || 0, cmd.ea || 0);
+                if (cmd.f) {
+                    if (cmd.f !== curFill) {
+                        ctx.fillStyle = cmd.f;
+                        curFill = cmd.f;
+                    }
+                    ctx.fill();
+                }
+                if (cmd.s && cmd.lw > 0) {
+                    if (cmd.s !== curStroke) {
+                        ctx.strokeStyle = cmd.s;
+                        curStroke = cmd.s;
+                    }
+                    if (cmd.lw !== curLineWidth) {
+                        ctx.lineWidth = cmd.lw;
+                        curLineWidth = cmd.lw;
+                    }
+                    ctx.stroke();
+                }
+                break;
+            }
+
+            case 4: { // Line
+                const stroke = cmd.s || "#000000";
+                const lw = cmd.lw || 1;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(cmd.x2 || 0, cmd.y2 || 0);
+                if (stroke !== curStroke) {
+                    ctx.strokeStyle = stroke;
+                    curStroke = stroke;
+                }
+                if (lw !== curLineWidth) {
+                    ctx.lineWidth = lw;
+                    curLineWidth = lw;
+                }
                 ctx.stroke();
                 break;
+            }
 
-            case "Text":
-                ctx.font = cmd.font || "16px sans-serif";
-                ctx.fillStyle = cmd.fill || "#000000";
-                ctx.textAlign = cmd.align || "left";
-                ctx.textBaseline = cmd.baseline || "alphabetic";
-                ctx.fillText(cmd.text || "", cmd.x, cmd.y);
+            case 5: { // Text
+                const font = cmd.fn || "16px sans-serif";
+                const fill = cmd.f || "#000000";
+                const align = cmd.al || "left";
+                const baseline = cmd.bl || "alphabetic";
+                if (font !== curFont) {
+                    ctx.font = font;
+                    curFont = font;
+                }
+                if (fill !== curFill) {
+                    ctx.fillStyle = fill;
+                    curFill = fill;
+                }
+                if (align !== curAlign) {
+                    ctx.textAlign = align;
+                    curAlign = align;
+                }
+                if (baseline !== curBaseline) {
+                    ctx.textBaseline = baseline;
+                    curBaseline = baseline;
+                }
+                ctx.fillText(cmd.t || "", x, y);
                 break;
+            }
 
-            case "Heart":
-                drawHeartPath(ctx, cmd.x, cmd.y - cmd.radius * 0.45, cmd.radius);
-                if (cmd.fill) {
-                    ctx.fillStyle = cmd.fill;
+            case 6: { // GradientRect
+                const w = cmd.w || 0;
+                const h = cmd.h || 0;
+                const grad = ctx.createLinearGradient(x, y, x, y + h);
+                grad.addColorStop(0, cmd.f || "#FFFFFF");
+                grad.addColorStop(1, cmd.fe || cmd.f || "#FFFFFF");
+                ctx.fillStyle = grad;
+                curFill = null;
+                ctx.fillRect(x, y, w, h);
+                break;
+            }
+
+            case 7: { // Heart
+                const radius = cmd.r || 0;
+                drawHeartPath(ctx, x, y - radius * 0.45, radius);
+                if (cmd.f) {
+                    if (cmd.f !== curFill) {
+                        ctx.fillStyle = cmd.f;
+                        curFill = cmd.f;
+                    }
                     ctx.fill();
                 }
-                if (cmd.stroke && cmd.lineWidth > 0) {
-                    ctx.strokeStyle = cmd.stroke;
-                    ctx.lineWidth = cmd.lineWidth;
+                if (cmd.s && cmd.lw > 0) {
+                    if (cmd.s !== curStroke) {
+                        ctx.strokeStyle = cmd.s;
+                        curStroke = cmd.s;
+                    }
+                    if (cmd.lw !== curLineWidth) {
+                        ctx.lineWidth = cmd.lw;
+                        curLineWidth = cmd.lw;
+                    }
                     ctx.stroke();
                 }
                 break;
+            }
         }
+    }
 
-        if (hasAlpha) {
-            ctx.restore();
-        }
+    if (curAlpha !== 1) {
+        ctx.globalAlpha = 1;
     }
 }
 
@@ -739,40 +841,41 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         throw new Error(`Canvas element '#${canvasId}' not found.`);
     }
 
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
     const exports = await globalThis.Blazor.runtime.getAssemblyExports("MilkTeaShop.App");
     const stepFrame = exports.MilkTeaShop.App.Interop.GameInterop.StepFrame;
+    const saveNow = exports.MilkTeaShop.App.Interop.GameInterop.SaveNow;
     const audio = createAudioPlayer();
 
     let scaleX = 1;
     let scaleY = 1;
     let dpr = 1;
+    let isMobile = false;
     let isForceLandscape = false;
     let orientationLockAttempted = false;
     let activePointerId = null;
 
-    const viewportEl = canvas.parentElement;
+    function saveNowSafe() {
+        try {
+            if (typeof saveNow === "function") {
+                saveNow();
+            }
+        } catch {
+            // Bỏ qua nếu runtime đã đóng khi thoát trang
+        }
+    }
 
-    function getSafeAreaBox() {
+    function getViewportBox() {
         const vv = window.visualViewport;
         const rawW = vv ? vv.width : window.innerWidth;
         const rawH = vv ? vv.height : window.innerHeight;
         const offsetLeft = vv ? vv.offsetLeft : 0;
         const offsetTop = vv ? vv.offsetTop : 0;
 
-        let padTop = 0, padRight = 0, padBottom = 0, padLeft = 0;
-        if (viewportEl) {
-            const cs = window.getComputedStyle(viewportEl);
-            padTop = parseFloat(cs.paddingTop) || 0;
-            padRight = parseFloat(cs.paddingRight) || 0;
-            padBottom = parseFloat(cs.paddingBottom) || 0;
-            padLeft = parseFloat(cs.paddingLeft) || 0;
-        }
-
-        const availW = Math.max(180, Math.floor(rawW - padLeft - padRight));
-        const availH = Math.max(180, Math.floor(rawH - padTop - padBottom));
-        const centerX = offsetLeft + padLeft + availW / 2;
-        const centerY = offsetTop + padTop + availH / 2;
+        const availW = Math.max(180, Math.round(rawW));
+        const availH = Math.max(180, Math.round(rawH));
+        const centerX = offsetLeft + availW / 2;
+        const centerY = offsetTop + availH / 2;
 
         return { availW, availH, centerX, centerY };
     }
@@ -786,7 +889,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
     function tryLockLandscapeOrientation() {
         if (orientationLockAttempted) return;
-        const { availW, availH } = getSafeAreaBox();
+        const { availW, availH } = getViewportBox();
         if (!isMobileContext(availW, availH)) return;
         orientationLockAttempted = true;
 
@@ -803,18 +906,21 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     }
 
     function resizeCanvas() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const { availW, availH, centerX, centerY } = getSafeAreaBox();
+        const { availW, availH, centerX, centerY } = getViewportBox();
+        isMobile = isMobileContext(availW, availH);
 
-        // Trên mobile đang cầm dọc -> tự động xoay 90° ghim màn hình ngang, tôn trọng safe-area (tai thỏ/Dynamic Island)
-        isForceLandscape = availH > availW && isMobileContext(availW, availH);
+        // Giới hạn dpr=1.5 trên mobile giúp giảm ~44% pixel GPU trên iPhone Retina mà chữ vẫn sắc nét
+        dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+
+        // Trên mobile đang cầm dọc -> tự động xoay 90° ghim màn hình ngang lấp đầy 100% hai đầu màn hình
+        isForceLandscape = availH > availW && isMobile;
 
         const landscapeW = isForceLandscape ? availH : availW;
         const landscapeH = isForceLandscape ? availW : availH;
 
-        // Lấp đầy khung nhìn laptop & điện thoại nhưng giữ tỉ lệ dễ đọc (1.45..2.02) để không méo chữ/hình trên màn 20:9
-        const maxAspectRatio = 2.02;
-        const minAspectRatio = 1.45;
+        // Trên mobile mở rộng ngưỡng tỉ lệ lên 2.65 để lấp đầy trọn vẹn iPhone 19.5:9 / Android 20:9 không để viền đen hai đầu
+        const maxAspectRatio = isMobile ? 2.65 : 2.15;
+        const minAspectRatio = isMobile ? 1.25 : 1.45;
         let cssWidth = landscapeW;
         let cssHeight = landscapeH;
         const currentRatio = cssWidth / cssHeight;
@@ -845,11 +951,16 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
             canvas.style.transform = "";
         }
 
-        canvas.width = Math.max(1, Math.round(cssWidth * dpr));
-        canvas.height = Math.max(1, Math.round(cssHeight * dpr));
+        const targetPixelW = Math.max(1, Math.round(cssWidth * dpr));
+        const targetPixelH = Math.max(1, Math.round(cssHeight * dpr));
+        if (canvas.width !== targetPixelW || canvas.height !== targetPixelH) {
+            canvas.width = targetPixelW;
+            canvas.height = targetPixelH;
+        }
 
         window.__milkTeaViewportDebug = {
             isForceLandscape,
+            isMobile,
             cssWidth,
             cssHeight,
             availW,
@@ -938,13 +1049,30 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
     if (activeLoopId) {
         cancelAnimationFrame(activeLoopId);
+        activeLoopId = 0;
     }
 
     let lastTime = performance.now();
+    let lastStepTime = 0;
 
     function tick(now) {
+        if (document.hidden) {
+            activeLoopId = 0;
+            return;
+        }
+
+        // Điều tiết nhịp render (~45 FPS mobile / ~60 FPS desktop) tránh iPhone ProMotion 120Hz gây quá tải GC/treo Safari
+        // Luôn xử lý tức thì (0ms trễ) khi người chơi vừa chạm hoặc nhả tay!
+        const minFrameMs = isMobile ? 22 : 15.5;
+        const hasImmediateInput = input.justPressed || input.justReleased;
+        if (!hasImmediateInput && lastStepTime > 0 && (now - lastStepTime) < minFrameMs) {
+            activeLoopId = requestAnimationFrame(tick);
+            return;
+        }
+
         const rawDelta = (now - lastTime) / 1000;
         lastTime = now;
+        lastStepTime = now;
         const deltaTime = Math.min(Math.max(rawDelta, 0), 0.1);
 
         const payloadJson = stepFrame(
@@ -973,6 +1101,25 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
         activeLoopId = requestAnimationFrame(tick);
     }
+
+    // Tự động lưu tức thì tiến trình giữa ngày & tạm dừng vòng lặp rAF khi ẩn tab / thoát app / khóa màn hình iPhone
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            saveNowSafe();
+            if (activeLoopId) {
+                cancelAnimationFrame(activeLoopId);
+                activeLoopId = 0;
+            }
+        } else {
+            lastTime = performance.now();
+            lastStepTime = 0;
+            if (!activeLoopId) {
+                activeLoopId = requestAnimationFrame(tick);
+            }
+        }
+    });
+    window.addEventListener("pagehide", saveNowSafe);
+    window.addEventListener("beforeunload", saveNowSafe);
 
     activeLoopId = requestAnimationFrame(tick);
 }

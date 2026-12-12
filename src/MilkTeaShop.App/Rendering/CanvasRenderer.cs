@@ -13,25 +13,25 @@ public sealed partial class CanvasRenderer
     private static readonly Hitbox NewGameWithContinueHitbox = new(HitboxIds.NewGameButton, 655, 444, 280, 64);
     private static readonly Hitbox NewGameHitbox = new(HitboxIds.NewGameButton, 500, 444, 280, 64);
     private static readonly Hitbox MenuTutorialHitbox = new(HitboxIds.MenuTutorialButton, 500, 524, 280, 50);
-    private static readonly Hitbox MenuMuteHitbox = new(HitboxIds.MuteButton, 872, 130, 120, 38);
+    private static readonly Hitbox MenuMuteHitbox = new(HitboxIds.MuteButton, 872, 128, 124, 42);
     private static readonly Hitbox NextDayHitbox = new(HitboxIds.NextDayButton, 878, 620, 370, 64);
-    private static readonly Hitbox HudMusicHitbox = new(HitboxIds.HudMusicButton, 616, 12, 122, 40);
-    private static readonly Hitbox HudTutorialHitbox = new(HitboxIds.HudTutorialButton, 746, 12, 124, 40);
-    private static readonly Hitbox RecipeBookHitbox = new(HitboxIds.RecipeBookButton, 878, 12, 124, 40);
-    private static readonly Hitbox MuteHitbox = new(HitboxIds.MuteButton, 1010, 12, 122, 40);
-    private static readonly Hitbox PauseHitbox = new(HitboxIds.PauseButton, 1140, 12, 122, 40);
-    private static readonly Hitbox CloseShopHitbox = new(HitboxIds.CloseShopButton, 982, 352, 266, 30);
-    private static readonly Hitbox ConfirmOrderHitbox = new(HitboxIds.ConfirmOrderButton, 24, 290, 128, 36);
+    private static readonly Hitbox HudMusicHitbox = new(HitboxIds.HudMusicButton, 614, 8, 124, 48);
+    private static readonly Hitbox HudTutorialHitbox = new(HitboxIds.HudTutorialButton, 744, 8, 124, 48);
+    private static readonly Hitbox RecipeBookHitbox = new(HitboxIds.RecipeBookButton, 874, 8, 124, 48);
+    private static readonly Hitbox MuteHitbox = new(HitboxIds.MuteButton, 1004, 8, 124, 48);
+    private static readonly Hitbox PauseHitbox = new(HitboxIds.PauseButton, 1134, 8, 132, 48);
+    private static readonly Hitbox CloseShopHitbox = new(HitboxIds.CloseShopButton, 968, 350, 282, 34);
+    private static readonly Hitbox ConfirmOrderHitbox = new(HitboxIds.ConfirmOrderButton, 18, 280, 140, 50);
     private static readonly Hitbox ResumeHitbox = new(HitboxIds.ResumeButton, 490, 330, 300, 56);
     private static readonly Hitbox BackToMenuHitbox = new(HitboxIds.BackToMenuButton, 490, 404, 300, 56);
     private static readonly Hitbox CloseRecipeBookHitbox = new(HitboxIds.CloseRecipeBookButton, 520, 594, 240, 48);
     private static readonly Hitbox CloseTutorialHitbox = new(HitboxIds.CloseTutorialButton, 520, 586, 240, 50);
-    private static readonly Hitbox SkipGuidedTutorialHitbox = new(HitboxIds.SkipGuidedTutorialButton, 1164, 353, 84, 28);
+    private static readonly Hitbox SkipGuidedTutorialHitbox = new(HitboxIds.SkipGuidedTutorialButton, 1152, 351, 96, 32);
     private static readonly Hitbox RetryDayHitbox = new(HitboxIds.RetryDayButton, 455, 404, 370, 56);
     private static readonly Hitbox RestartRunHitbox = new(HitboxIds.RestartRunButton, 455, 476, 370, 56);
-    private static readonly Hitbox ClearDrinkHitbox = new(HitboxIds.ClearDrinkButton, 206, 608, 98, 38);
-    private static readonly Hitbox BrewDrinkHitbox = new(HitboxIds.BrewDrinkButton, 314, 608, 108, 38);
-    private static readonly Hitbox TrashHitbox = new(HitboxIds.TrashButton, 438, 598, 176, 86);
+    private static readonly Hitbox ClearDrinkHitbox = new(HitboxIds.ClearDrinkButton, 180, 626, 114, 48);
+    private static readonly Hitbox BrewDrinkHitbox = new(HitboxIds.BrewDrinkButton, 302, 626, 136, 48);
+    private static readonly Hitbox TrashHitbox = new(HitboxIds.TrashButton, 448, 598, 176, 104);
 
     private readonly record struct PushButtonStyle(
         string NormalFill,
@@ -77,11 +77,12 @@ public sealed partial class CanvasRenderer
         bool hasValidSave = false,
         bool tutorialFromMenu = false,
         bool isFirstTimeTutorial = false,
-        bool musicFromShop = false)
+        bool musicFromShop = false,
+        string? saveSummaryText = null)
     {
-        var commands = new List<RenderCommand>();
-        var hitboxes = new List<Hitbox>();
-        var context = new RenderContext(commands, hitboxes, session, input, hasValidSave, isFirstTimeTutorial);
+        var commands = new List<RenderCommand>(512);
+        var hitboxes = new List<Hitbox>(48);
+        var context = new RenderContext(commands, hitboxes, session, input, hasValidSave, isFirstTimeTutorial, saveSummaryText);
 
         switch (state)
         {
@@ -91,7 +92,7 @@ public sealed partial class CanvasRenderer
             case GameState.Tutorial:
                 if (tutorialFromMenu)
                 {
-                    RenderMenu(new RenderContext(commands, null, session, InputState.Empty, hasValidSave));
+                    RenderMenu(new RenderContext(commands, null, session, InputState.Empty, hasValidSave, saveSummaryText: saveSummaryText));
                 }
                 else
                 {
@@ -142,7 +143,7 @@ public sealed partial class CanvasRenderer
         bool hasValidSave,
         Action<RenderContext> build)
     {
-        var hitboxes = new List<Hitbox>();
+        var hitboxes = new List<Hitbox>(48);
         build(new RenderContext(null, hitboxes, session, InputState.Empty, hasValidSave));
         return hitboxes;
     }

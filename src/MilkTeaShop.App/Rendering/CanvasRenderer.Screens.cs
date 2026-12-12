@@ -23,7 +23,7 @@ public sealed partial class CanvasRenderer
 
             ctx.Draw(RenderCommand.DrawText(
                 "Tiệm Chill Nhà Mình",
-                640, 334,
+                640, 328,
                 UiFont("700 44px"),
                 "#5C3D2E",
                 "center",
@@ -31,17 +31,29 @@ public sealed partial class CanvasRenderer
 
             ctx.Draw(RenderCommand.DrawText(
                 "Trà sữa • Cà phê • Ăn vặt nóng giòn • Shipper Online & Lofi Chill",
-                640, 386,
+                640, 376,
                 UiFont("500 17px"),
                 "#8C6249",
                 "center",
                 "middle"));
 
+            if (ctx.HasValidSave && !string.IsNullOrEmpty(ctx.SaveSummaryText))
+            {
+                ctx.Draw(RenderCommand.DrawRoundRect(345, 400, 590, 30, 10, "#EDF7EE", "#81C784", 1.5));
+                ctx.Draw(RenderCommand.DrawText(
+                    ctx.SaveSummaryText,
+                    640, 415,
+                    UiFont("700 13.5px"),
+                    "#2E6B34",
+                    "center",
+                    "middle"));
+            }
+
             // Huy hiệu báo nhạc nền Lofi không lời ở góc trái trên thẻ Menu
             var track = LofiMusicCatalog.GetTrack(ctx.Session.ActiveMusicTrackId);
             var musicBadgeText = ctx.Session.IsMuted ? "♪ Đã tắt âm" : $"♪ {track.Title}";
-            ctx.Draw(RenderCommand.DrawRoundRect(288, 130, 212, 38, 12, "#FAF3EA", "#DEC3A8", 1.5));
-            ctx.Draw(RenderCommand.DrawText(musicBadgeText, 394, 149, UiFont("700 12.5px"), ctx.Session.IsMuted ? "#9E4639" : "#6E4F3D", "center", "middle"));
+            ctx.Draw(RenderCommand.DrawRoundRect(288, 128, 212, 42, 12, "#FAF3EA", "#DEC3A8", 1.5));
+            ctx.Draw(RenderCommand.DrawText(musicBadgeText, 394, 149, UiFont("700 13px"), ctx.Session.IsMuted ? "#9E4639" : "#6E4F3D", "center", "middle"));
         }
 
         RenderMenuMuteButton(ctx);
@@ -76,7 +88,7 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRoundRect(MenuMuteHitbox.X, MenuMuteHitbox.Y, MenuMuteHitbox.Width, MenuMuteHitbox.Height, 12, fill, stroke, 1.6));
 
         var sx = MenuMuteHitbox.X + 18;
-        var sy = MenuMuteHitbox.Y + 19;
+        var sy = MenuMuteHitbox.Y + MenuMuteHitbox.Height / 2;
         ctx.Draw(RenderCommand.DrawRoundRect(sx - 5, sy - 4, 7, 8, 2, "#FFF8EE"));
         ctx.Draw(RenderCommand.DrawRoundRect(sx + 1, sy - 7, 6, 14, 2, "#FFF8EE"));
         if (isMuted)
@@ -92,9 +104,9 @@ public sealed partial class CanvasRenderer
 
         ctx.Draw(RenderCommand.DrawText(
             isMuted ? "Âm: Tắt" : "Âm: Bật",
-            MenuMuteHitbox.X + 77,
-            MenuMuteHitbox.Y + 19,
-            UiFont("700 13px"),
+            MenuMuteHitbox.X + 78,
+            sy,
+            UiFont("700 13.5px"),
             "#FFF8EE",
             "center",
             "middle"));

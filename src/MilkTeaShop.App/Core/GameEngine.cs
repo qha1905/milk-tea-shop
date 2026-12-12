@@ -20,6 +20,22 @@ public sealed class GameEngine
     private InputState _lastInput = InputState.Empty;
     private GameState _tutorialReturnState = GameState.Playing;
     private GameState _musicReturnState = GameState.Playing;
+    private double _midDayAutoSaveTimer;
+    private ProgressSaveSnapshot? _lastSavedSnapshot;
+
+    private readonly record struct ProgressSaveSnapshot(
+        int Day,
+        int Money,
+        int Reputation,
+        int CustomersServed,
+        int OnlineOrdersCompleted,
+        int ShopExpansionLevel,
+        int DrinkSpeedUpgradeLevel,
+        int SnackSpeedUpgradeLevel,
+        int PatienceUpgradeLevel,
+        int UnlockedMenuCount,
+        bool IsClosingTime,
+        bool IsInShop);
 
     public GameEngine(IRandomSource random, IStorageAdapter storage)
     {
@@ -37,11 +53,85 @@ public sealed class GameEngine
     public GameState State { get; private set; } = GameState.Menu;
     public GameSessionState Session { get; } = new();
     public bool HasValidSave { get; private set; }
+    public string? SaveSummaryText { get; private set; }
     public bool HasSeenTutorial { get; private set; }
 
     private void RefreshSaveAvailability()
     {
-        HasValidSave = _saveSystem.Load(_storage) is not null;
+        SaveSummaryText = _saveSystem.GetLatestSaveSummary(_storage);
+        HasValidSave = SaveSummaryText is not null;
+    }
+
+    /// <summary>
+    /// Lưu tức thì tiến trình giữa ngày (đồng hồ, tiền, uy tín, cấp quán, trạng thái Shop) xuống bộ nhớ trình duyệt.
+    /// </summary>
+    public void SaveMidDayProgress()
+    {
+        if (!CanPersistMidDayProgress())
+        {
+            return;
+        }
+
+        var isInShop = State == GameState.Shop
+            || (State == GameState.MusicPlayer && _musicReturnState == GameState.Shop);
+        _saveSystem.SaveMidDay(_storage, Session, isInShop);
+        _lastSavedSnapshot = CaptureSnapshot(isInShop);
+        _midDayAutoSaveTimer = 0;
+        HasValidSave = true;
+    }
+
+    private bool CanPersistMidDayProgress()
+    {
+        if (Session.GuidedTutorial.IsActive || Session.Reputation <= 0)
+        {
+            return false;
+        }
+
+        return State is GameState.Playing
+            or GameState.CashRegister
+            or GameState.Paused
+            or GameState.RecipeBook
+            or GameState.Shop
+            or GameState.MusicPlayer
+            || (State == GameState.Tutorial && _tutorialReturnState == GameState.Playing);
+    }
+
+    private ProgressSaveSnapshot CaptureSnapshot(bool isInShop) =>
+        new(
+            Session.Day,
+            Session.Money,
+            Session.Reputation,
+            Session.CustomersServed,
+            Session.OnlineOrdersCompleted,
+            Session.ShopExpansionLevel,
+            Session.DrinkSpeedUpgradeLevel,
+            Session.SnackSpeedUpgradeLevel,
+            Session.PatienceUpgradeLevel,
+            Session.UnlockedMenuItemIds.Count,
+            Session.IsClosingTime,
+            isInShop);
+
+    private void SyncMidDaySaveTracking(bool isInShop)
+    {
+        _lastSavedSnapshot = CaptureSnapshot(isInShop);
+        _midDayAutoSaveTimer = 0;
+    }
+
+    private void SaveMidDayProgressIfDirty(bool isInShop, bool forcePeriodic = false)
+    {
+        if (!CanPersistMidDayProgress())
+        {
+            return;
+        }
+
+        var current = CaptureSnapshot(isInShop);
+        if (forcePeriodic || _lastSavedSnapshot != current)
+        {
+            _saveSystem.SaveMidDay(_storage, Session, isInShop);
+            _lastSavedSnapshot = current;
+            _midDayAutoSaveTimer = 0;
+            HasValidSave = true;
+        }
     }
 
     public void Update(double deltaTime, InputState input)
@@ -72,6 +162,11 @@ public sealed class GameEngine
         if (State == GameState.CashRegister)
         {
             Session.ElapsedVisualTime += clampedDelta;
+            if (!input.JustPressed)
+            {
+                return;
+            }
+
             var registerHitboxes = _renderer.GetCashRegisterHitboxes();
             if (_cashRegisterSystem.HandleInput(Session, input, registerHitboxes, _pendingSounds))
             {
@@ -81,13 +176,20 @@ public sealed class GameEngine
                 }
 
                 State = GameState.Playing;
+                SaveMidDayProgressIfDirty(isInShop: false);
             }
             return;
         }
 
         if (State == GameState.Playing)
         {
-            var hitboxes = _renderer.GetPlayingHitboxes(Session);
+            // Bỏ qua bước quét hitbox tốn CPU trên các frame không có thao tác chạm/nhả kéo
+            var needsHitboxes = input.JustPressed
+                || (input.JustReleased && Session.ServingInteraction.PressedSlot is not null);
+            var hitboxes = needsHitboxes
+                ? _renderer.GetPlayingHitboxes(Session)
+                : Array.Empty<Hitbox>();
+
             if (HandleServingHudInput(input, hitboxes, out var hudActionConsumed))
             {
                 return;
@@ -109,7 +211,13 @@ public sealed class GameEngine
             if (Session.Reputation <= 0 && !Session.GuidedTutorial.IsActive)
             {
                 TransitionToGameOver();
+                return;
             }
+
+            _midDayAutoSaveTimer += clampedDelta;
+            SaveMidDayProgressIfDirty(
+                isInShop: false,
+                forcePeriodic: _midDayAutoSaveTimer >= GameConstants.MidDayAutoSaveIntervalSeconds);
             return;
         }
 
@@ -128,6 +236,11 @@ public sealed class GameEngine
         if (State == GameState.Shop)
         {
             Session.ElapsedVisualTime += clampedDelta;
+            if (!input.JustPressed)
+            {
+                return;
+            }
+
             var hitboxes = _renderer.GetShopHitboxes();
             if (TryHandleShopUtilityButtons(input, hitboxes))
             {
@@ -136,10 +249,15 @@ public sealed class GameEngine
 
             if (_shopPhaseSystem.Update(Session, input, hitboxes, _pendingSounds))
             {
+                _saveSystem.ClearMidDay(_storage);
                 _saveSystem.Save(_storage, Session);
                 HasValidSave = true;
                 State = GameState.Playing;
+                SyncMidDaySaveTracking(isInShop: false);
+                return;
             }
+
+            SaveMidDayProgressIfDirty(isInShop: true);
             return;
         }
 
@@ -401,6 +519,7 @@ public sealed class GameEngine
 
             if (hitbox.Id == HitboxIds.BackToMenuButton)
             {
+                SaveMidDayProgress();
                 Session.ServingInteraction.Reset();
                 RefreshSaveAvailability();
                 State = GameState.Menu;
@@ -415,6 +534,7 @@ public sealed class GameEngine
         Session.TimeRemaining = 0;
         Session.ClearActiveSelections();
         State = GameState.Shop;
+        SaveMidDayProgress();
         _pendingSounds.Add(SoundEvent.DayComplete);
     }
 
@@ -422,6 +542,8 @@ public sealed class GameEngine
     {
         Session.Reputation = 0;
         Session.ClearActiveSelections();
+        _saveSystem.ClearMidDay(_storage);
+        _lastSavedSnapshot = null;
         State = GameState.GameOver;
     }
 
@@ -441,6 +563,7 @@ public sealed class GameEngine
 
             if (hitbox.Id == HitboxIds.RetryDayButton)
             {
+                _saveSystem.ClearMidDay(_storage);
                 var saved = _saveSystem.Load(_storage);
                 if (saved is not null)
                 {
@@ -457,6 +580,7 @@ public sealed class GameEngine
                 }
 
                 State = GameState.Playing;
+                SyncMidDaySaveTracking(isInShop: false);
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
             }
@@ -465,8 +589,10 @@ public sealed class GameEngine
             {
                 _saveSystem.Clear(_storage);
                 HasValidSave = false;
+                SaveSummaryText = null;
                 Session.ResetNewRun();
                 State = GameState.Playing;
+                SyncMidDaySaveTracking(isInShop: false);
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
             }
@@ -495,11 +621,22 @@ public sealed class GameEngine
 
             if (hitbox.Id == HitboxIds.ContinueButton && HasValidSave)
             {
+                var midDay = _saveSystem.LoadMidDay(_storage);
+                if (midDay is not null)
+                {
+                    _saveSystem.ApplyMidDayToSession(midDay, Session);
+                    State = midDay.IsInShop ? GameState.Shop : GameState.Playing;
+                    SyncMidDaySaveTracking(isInShop: midDay.IsInShop);
+                    _pendingSounds.Add(SoundEvent.Click);
+                    return;
+                }
+
                 var saved = _saveSystem.Load(_storage);
                 if (saved is not null)
                 {
                     _saveSystem.ApplyToSession(saved, Session);
                     State = GameState.Playing;
+                    SyncMidDaySaveTracking(isInShop: false);
                     _pendingSounds.Add(SoundEvent.Click);
                     return;
                 }
@@ -519,14 +656,16 @@ public sealed class GameEngine
 
             if (hitbox.Id == HitboxIds.NewGameButton)
             {
+                _saveSystem.ClearMidDay(_storage);
                 Session.ResetNewRun();
                 _saveSystem.Save(_storage, Session);
-                HasValidSave = true;
+                RefreshSaveAvailability();
                 if (!HasSeenTutorial)
                 {
                     _servingPhaseSystem.StartGuidedTutorial(Session);
                 }
                 State = GameState.Playing;
+                SyncMidDaySaveTracking(isInShop: false);
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
             }
@@ -547,7 +686,8 @@ public sealed class GameEngine
             HasValidSave,
             tutorialFromMenu: _tutorialReturnState == GameState.Menu,
             isFirstTimeTutorial: !HasSeenTutorial && _tutorialReturnState == GameState.Playing,
-            musicFromShop: _musicReturnState == GameState.Shop);
+            musicFromShop: _musicReturnState == GameState.Shop,
+            saveSummaryText: SaveSummaryText);
     }
 
     private static double ClampDeltaTime(double deltaTime) =>

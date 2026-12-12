@@ -57,6 +57,15 @@ public static partial class GameInterop
         return JsonSerializer.Serialize(payload, FramePayloadJsonContext.Default.FramePayload);
     }
 
+    /// <summary>
+    /// Lưu tức thì tiến trình giữa ngày khi người chơi thoát tab / khóa màn hình / chuyển ứng dụng trên điện thoại.
+    /// </summary>
+    [JSExport]
+    public static void SaveNow()
+    {
+        _engine?.SaveMidDayProgress();
+    }
+
     [JSImport("initGameCanvas", "gameInterop")]
     private static partial Task InitGameCanvasAsync(string canvasId, int logicalWidth, int logicalHeight);
 }
@@ -71,6 +80,6 @@ public sealed record FramePayload(
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
 [JsonSerializable(typeof(FramePayload))]
 internal sealed partial class FramePayloadJsonContext : JsonSerializerContext;

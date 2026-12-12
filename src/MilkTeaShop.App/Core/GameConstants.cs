@@ -40,5 +40,7 @@ public static class GameConstants
     public const double OnlineFastDeliveryBonusRate = 0.15;
 
     public const string SaveStorageKey = "milk-tea-shop-save-v1";
+    public const string MidDaySaveStorageKey = "milk-tea-shop-midday-v1";
+    public const double MidDayAutoSaveIntervalSeconds = 5.0;
     public const string TutorialSeenStorageKey = "milk-tea-shop-tutorial-seen-v1";
 }
