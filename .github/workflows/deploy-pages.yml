@@ -2,7 +2,7 @@ name: Deploy Blazor WASM to GitHub Pages
 
 on:
   push:
-    branches: ["main", "feat/milk-tea-shop"]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +25,12 @@ jobs:
       - name: Checkout mã nguồn
         uses: actions/checkout@v4
 
+      - name: Cấu hình & tự bật GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
       - name: Cài đặt .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
@@ -38,8 +44,10 @@ jobs:
 
       - name: Cấu hình subpath GitHub Pages (.nojekyll, base href, 404.html)
         run: |
-          REPO_NAME="${GITHUB_REPOSITORY#*/}"
-          sed -i "s|<base href=\"/\" />|<base href=\"/${REPO_NAME}/\" />|g" publish_out/wwwroot/index.html
+          BASE_PATH="${{ steps.pages.outputs.base_path }}"
+          BASE_HREF="${BASE_PATH}/"
+          echo "Applying base href: ${BASE_HREF}"
+          sed -i "s|<base href=\"/\" />|<base href=\"${BASE_HREF}\" />|g" publish_out/wwwroot/index.html
           cp publish_out/wwwroot/index.html publish_out/wwwroot/404.html
           touch publish_out/wwwroot/.nojekyll
 
