@@ -12,13 +12,15 @@ internal sealed class RenderContext
         List<Hitbox>? hitboxes,
         GameSessionState session,
         InputState input,
-        bool hasValidSave = false)
+        bool hasValidSave = false,
+        bool isFirstTimeTutorial = false)
     {
         Commands = commands;
         Hitboxes = hitboxes;
         Session = session;
         Input = input;
         HasValidSave = hasValidSave;
+        IsFirstTimeTutorial = isFirstTimeTutorial;
     }
 
     public List<RenderCommand>? Commands { get; }
@@ -26,6 +28,7 @@ internal sealed class RenderContext
     public GameSessionState Session { get; }
     public InputState Input { get; }
     public bool HasValidSave { get; }
+    public bool IsFirstTimeTutorial { get; }
 
     public bool ShouldDraw => Commands is not null;
 

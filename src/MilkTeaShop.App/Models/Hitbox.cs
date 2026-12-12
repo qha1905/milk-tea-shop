@@ -7,21 +7,25 @@ public static class HitboxIds
 {
     public const string ContinueButton = "menu_continue";
     public const string NewGameButton = "menu_new_game";
+    public const string MenuTutorialButton = "menu_tutorial";
     public const string ClearDrinkButton = "drink_clear";
     public const string BrewDrinkButton = "drink_brew";
     public const string TrashButton = "trash_bin";
     public const string NextDayButton = "shop_next_day";
+    public const string HudTutorialButton = "hud_tutorial";
     public const string RecipeBookButton = "hud_recipe_book";
     public const string MuteButton = "hud_mute";
     public const string PauseButton = "hud_pause";
     public const string ResumeButton = "pause_resume";
     public const string BackToMenuButton = "pause_menu";
     public const string CloseRecipeBookButton = "recipe_book_close";
+    public const string CloseTutorialButton = "tutorial_close";
     public const string RetryDayButton = "gameover_retry_day";
     public const string RestartRunButton = "gameover_restart";
 
     public const string CustomerSlotPrefix = "customer_slot_";
     public const string IngredientPrefix = "ingredient_";
+    public const string DrinkSizePrefix = "drink_size_";
     public const string DrinkCounterSlotPrefix = "drink_counter_";
     public const string SnackButtonPrefix = "snack_cook_";
     public const string WarmingTraySlotPrefix = "warming_tray_";
@@ -29,6 +33,7 @@ public static class HitboxIds
 
     public static string CustomerSlot(int slotIndex) => $"{CustomerSlotPrefix}{slotIndex}";
     public static string Ingredient(string ingredientId) => $"{IngredientPrefix}{ingredientId}";
+    public static string DrinkSize(DrinkSize size) => $"{DrinkSizePrefix}{MenuCatalog.GetDrinkSizeCode(size)}";
     public static string DrinkCounterSlot(int slotIndex) => $"{DrinkCounterSlotPrefix}{slotIndex}";
     public static string SnackButton(string menuItemId) => $"{SnackButtonPrefix}{menuItemId}";
     public static string WarmingTraySlot(int slotIndex) => $"{WarmingTraySlotPrefix}{slotIndex}";
@@ -56,6 +61,20 @@ public static class HitboxIds
         }
 
         suffix = string.Empty;
+        return false;
+    }
+
+    /// <summary>
+    /// Phân tích kích cỡ đồ uống từ mã hitbox nút chọn size.
+    /// </summary>
+    public static bool TryParseDrinkSize(string hitboxId, out DrinkSize size)
+    {
+        if (TryParseSuffix(hitboxId, DrinkSizePrefix, out var code))
+        {
+            return MenuCatalog.TryParseDrinkSizeCode(code, out size);
+        }
+
+        size = default;
         return false;
     }
 }

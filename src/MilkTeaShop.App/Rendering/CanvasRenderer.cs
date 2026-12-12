@@ -9,21 +9,24 @@ public sealed partial class CanvasRenderer
 
     private static readonly GameSessionState EmptySession = new();
 
-    private static readonly Hitbox ContinueHitbox = new(HitboxIds.ContinueButton, 345, 455, 280, 68);
-    private static readonly Hitbox NewGameWithContinueHitbox = new(HitboxIds.NewGameButton, 655, 455, 280, 68);
-    private static readonly Hitbox NewGameHitbox = new(HitboxIds.NewGameButton, 500, 455, 280, 68);
+    private static readonly Hitbox ContinueHitbox = new(HitboxIds.ContinueButton, 345, 444, 280, 64);
+    private static readonly Hitbox NewGameWithContinueHitbox = new(HitboxIds.NewGameButton, 655, 444, 280, 64);
+    private static readonly Hitbox NewGameHitbox = new(HitboxIds.NewGameButton, 500, 444, 280, 64);
+    private static readonly Hitbox MenuTutorialHitbox = new(HitboxIds.MenuTutorialButton, 500, 524, 280, 50);
     private static readonly Hitbox NextDayHitbox = new(HitboxIds.NextDayButton, 898, 620, 350, 64);
-    private static readonly Hitbox RecipeBookHitbox = new(HitboxIds.RecipeBookButton, 828, 12, 156, 40);
-    private static readonly Hitbox MuteHitbox = new(HitboxIds.MuteButton, 996, 12, 132, 40);
-    private static readonly Hitbox PauseHitbox = new(HitboxIds.PauseButton, 1140, 12, 116, 40);
+    private static readonly Hitbox HudTutorialHitbox = new(HitboxIds.HudTutorialButton, 696, 12, 134, 40);
+    private static readonly Hitbox RecipeBookHitbox = new(HitboxIds.RecipeBookButton, 840, 12, 136, 40);
+    private static readonly Hitbox MuteHitbox = new(HitboxIds.MuteButton, 986, 12, 132, 40);
+    private static readonly Hitbox PauseHitbox = new(HitboxIds.PauseButton, 1128, 12, 128, 40);
     private static readonly Hitbox ResumeHitbox = new(HitboxIds.ResumeButton, 490, 330, 300, 56);
     private static readonly Hitbox BackToMenuHitbox = new(HitboxIds.BackToMenuButton, 490, 404, 300, 56);
     private static readonly Hitbox CloseRecipeBookHitbox = new(HitboxIds.CloseRecipeBookButton, 520, 574, 240, 50);
+    private static readonly Hitbox CloseTutorialHitbox = new(HitboxIds.CloseTutorialButton, 490, 586, 300, 52);
     private static readonly Hitbox RetryDayHitbox = new(HitboxIds.RetryDayButton, 455, 404, 370, 56);
     private static readonly Hitbox RestartRunHitbox = new(HitboxIds.RestartRunButton, 455, 476, 370, 56);
-    private static readonly Hitbox ClearDrinkHitbox = new(HitboxIds.ClearDrinkButton, 206, 598, 98, 42);
-    private static readonly Hitbox BrewDrinkHitbox = new(HitboxIds.BrewDrinkButton, 314, 598, 108, 42);
-    private static readonly Hitbox TrashHitbox = new(HitboxIds.TrashButton, 438, 594, 176, 82);
+    private static readonly Hitbox ClearDrinkHitbox = new(HitboxIds.ClearDrinkButton, 206, 608, 98, 38);
+    private static readonly Hitbox BrewDrinkHitbox = new(HitboxIds.BrewDrinkButton, 314, 608, 108, 38);
+    private static readonly Hitbox TrashHitbox = new(HitboxIds.TrashButton, 438, 598, 176, 86);
 
     private readonly record struct PushButtonStyle(
         string NormalFill,
@@ -36,6 +39,9 @@ public sealed partial class CanvasRenderer
 
     public IReadOnlyList<Hitbox> GetMenuHitboxes(bool hasValidSave = false) =>
         CollectHitboxes(EmptySession, hasValidSave, RenderMenu);
+
+    public IReadOnlyList<Hitbox> GetTutorialHitboxes() =>
+        CollectHitboxes(EmptySession, false, RenderTutorialOverlay);
 
     public IReadOnlyList<Hitbox> GetPausedHitboxes() =>
         CollectHitboxes(EmptySession, false, RenderPausedOverlay);
@@ -57,16 +63,29 @@ public sealed partial class CanvasRenderer
         GameSessionState session,
         InputState input,
         IReadOnlyList<SoundEvent> soundEvents,
-        bool hasValidSave = false)
+        bool hasValidSave = false,
+        bool tutorialFromMenu = false,
+        bool isFirstTimeTutorial = false)
     {
         var commands = new List<RenderCommand>();
         var hitboxes = new List<Hitbox>();
-        var context = new RenderContext(commands, hitboxes, session, input, hasValidSave);
+        var context = new RenderContext(commands, hitboxes, session, input, hasValidSave, isFirstTimeTutorial);
 
         switch (state)
         {
             case GameState.Menu:
                 RenderMenu(context);
+                break;
+            case GameState.Tutorial:
+                if (tutorialFromMenu)
+                {
+                    RenderMenu(new RenderContext(commands, null, session, InputState.Empty, hasValidSave));
+                }
+                else
+                {
+                    RenderPlaying(new RenderContext(commands, null, session, InputState.Empty));
+                }
+                RenderTutorialOverlay(context);
                 break;
             case GameState.Playing:
                 RenderPlaying(context);

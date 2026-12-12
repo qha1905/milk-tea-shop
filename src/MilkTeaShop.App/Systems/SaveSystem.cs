@@ -55,6 +55,12 @@ public sealed class SaveSystem
     public void Clear(IStorageAdapter storage) =>
         storage.Remove(GameConstants.SaveStorageKey);
 
+    public bool HasSeenTutorial(IStorageAdapter storage) =>
+        string.Equals(storage.Load(GameConstants.TutorialSeenStorageKey), "1", StringComparison.Ordinal);
+
+    public void MarkTutorialSeen(IStorageAdapter storage) =>
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+
     public bool TryDeserialize(string? json, out SaveData? saveData)
     {
         saveData = null;

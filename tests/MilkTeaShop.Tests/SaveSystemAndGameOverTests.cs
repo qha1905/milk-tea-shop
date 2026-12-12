@@ -41,14 +41,30 @@ public class SaveSystemAndGameOverTests
         engine.Update(0.016, new InputState(x, y, IsPointerDown: false, JustPressed: false, JustReleased: true));
     }
 
+    private static void StartNewGameIntoPlaying(GameEngine engine)
+    {
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+        if (engine.State == GameState.Tutorial)
+        {
+            ClickHitbox(engine, HitboxIds.CloseTutorialButton);
+        }
+    }
+
+    private static void AdvanceUntilSeated(GameEngine engine, CustomerState customer)
+    {
+        AdvanceSeconds(engine, 1.6, step: 0.05);
+        Assert.Equal(CustomerPhase.SeatedWaiting, customer.Phase);
+    }
+
     [Fact]
     public void ReputationReachingZero_FromPatienceOrWrongDelivery_TransitionsImmediatelyToGameOver()
     {
         // Trường hợp 1: Hết Patience khiến Reputation chạm 0
         var patienceEngine = new GameEngine(new FakeRandomSource(), new InMemoryStorageAdapter());
-        ClickHitbox(patienceEngine, HitboxIds.NewGameButton);
+        StartNewGameIntoPlaying(patienceEngine);
         AdvanceSeconds(patienceEngine, 1.5);
         var customer = Assert.Single(patienceEngine.Session.CustomerSlots, c => c != null)!;
+        AdvanceUntilSeated(patienceEngine, customer);
         patienceEngine.Session.Reputation = 1;
         customer.Patience = 0.2;
 
@@ -71,7 +87,7 @@ public class SaveSystemAndGameOverTests
 
         // Trường hợp 2: Giao sai món khiến Reputation chạm 0 ngay lập tức
         var wrongServeEngine = new GameEngine(new FakeRandomSource(), new InMemoryStorageAdapter());
-        ClickHitbox(wrongServeEngine, HitboxIds.NewGameButton);
+        StartNewGameIntoPlaying(wrongServeEngine);
         AdvanceSeconds(wrongServeEngine, 1.5);
         var targetCustomer = Assert.Single(wrongServeEngine.Session.CustomerSlots, c => c != null)!;
         wrongServeEngine.Session.Reputation = 1;
@@ -173,7 +189,7 @@ public class SaveSystemAndGameOverTests
         var storage = new InMemoryStorageAdapter();
         var engine = new GameEngine(new FakeRandomSource(), storage);
 
-        ClickHitbox(engine, HitboxIds.NewGameButton);
+        StartNewGameIntoPlaying(engine);
         Assert.NotNull(storage.Load(GameConstants.SaveStorageKey));
 
         // Chuẩn bị cuối ngày 1: tiền đủ mua nâng cấp, Reputation = 3
@@ -211,13 +227,14 @@ public class SaveSystemAndGameOverTests
         Assert.Contains(MenuCatalog.DrinkMatchaCheeseId, reloadedEngine.Session.UnlockedMenuItemIds);
         Assert.True(reloadedEngine.Session.IsMuted);
 
-        // Quay về Menu qua Pause và chọn Chơi mới -> ghi đè bản lưu sạch Ngày 1
+        // Quay về Menu qua Pause và chọn Chơi mới -> ghi đè bản lưu sạch Ngày 1 (đã xem Tutorial nên vào thẳng Playing)
         ClickHitbox(reloadedEngine, HitboxIds.PauseButton);
         ClickHitbox(reloadedEngine, HitboxIds.BackToMenuButton);
         Assert.Equal(GameState.Menu, reloadedEngine.State);
         Assert.True(reloadedEngine.HasValidSave);
 
         ClickHitbox(reloadedEngine, HitboxIds.NewGameButton);
+        Assert.Equal(GameState.Playing, reloadedEngine.State);
         Assert.Equal(1, reloadedEngine.Session.Day);
         Assert.Equal(0, reloadedEngine.Session.Money);
         Assert.Equal(5, reloadedEngine.Session.Reputation);
@@ -237,7 +254,7 @@ public class SaveSystemAndGameOverTests
         var storage = new InMemoryStorageAdapter();
         var engine = new GameEngine(new FakeRandomSource(), storage);
 
-        ClickHitbox(engine, HitboxIds.NewGameButton);
+        StartNewGameIntoPlaying(engine);
 
         // Chuyển sang Shop cuối Ngày 1, mua nâng cấp + mở khóa món, sang Ngày 2 với $140 và 4 Tim
         engine.Session.Money = 300;
@@ -258,6 +275,7 @@ public class SaveSystemAndGameOverTests
         // Giữa Ngày 2 có thay đổi tiền/khách/quầy rồi chạm 0 Tim -> GameOver
         AdvanceSeconds(engine, 1.5);
         var c1 = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        AdvanceUntilSeated(engine, c1);
         engine.Session.Money = 215;
         engine.Session.DayRevenue = 75;
         engine.Session.CustomersServed = 3;
@@ -286,6 +304,7 @@ public class SaveSystemAndGameOverTests
         // Thua lại một lần nữa để kiểm tra nút Chơi lại từ đầu
         AdvanceSeconds(engine, 1.5);
         var c2 = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        AdvanceUntilSeated(engine, c2);
         engine.Session.Reputation = 1;
         c2.Patience = 0.1;
         AdvanceSeconds(engine, 0.1);
@@ -334,15 +353,18 @@ public class SaveSystemAndGameOverTests
         // Menu không save
         AssertBatchValid(engine.Render());
 
-        // Playing -> Paused -> Playing -> RecipeBook -> Playing -> Shop -> GameOver
+        // NewGame lần đầu -> Tutorial -> Playing -> Paused -> Menu
         ClickHitbox(engine, HitboxIds.NewGameButton);
+        Assert.Equal(GameState.Tutorial, engine.State);
+        AssertBatchValid(engine.Render());
+        ClickHitbox(engine, HitboxIds.CloseTutorialButton);
         AssertBatchValid(engine.Render());
 
         ClickHitbox(engine, HitboxIds.PauseButton);
         AssertBatchValid(engine.Render());
         ClickHitbox(engine, HitboxIds.BackToMenuButton);
 
-        // Menu có save (Tiếp tục + Chơi mới)
+        // Menu có save (Tiếp tục + Chơi mới + Hướng dẫn)
         Assert.True(engine.HasValidSave);
         AssertBatchValid(engine.Render());
 
@@ -359,6 +381,7 @@ public class SaveSystemAndGameOverTests
         ClickHitbox(engine, HitboxIds.NextDayButton);
         AdvanceSeconds(engine, 1.5);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        AdvanceUntilSeated(engine, customer);
         engine.Session.Reputation = 1;
         customer.Patience = 0.1;
         AdvanceSeconds(engine, 0.1);

@@ -17,6 +17,7 @@ public sealed class GameEngine
     private readonly SaveSystem _saveSystem;
     private readonly List<SoundEvent> _pendingSounds = new();
     private InputState _lastInput = InputState.Empty;
+    private GameState _tutorialReturnState = GameState.Playing;
 
     public GameEngine(IRandomSource random, IStorageAdapter storage)
     {
@@ -27,11 +28,13 @@ public sealed class GameEngine
         _shopPhaseSystem = new ShopPhaseSystem();
         _saveSystem = new SaveSystem();
         RefreshSaveAvailability();
+        HasSeenTutorial = _saveSystem.HasSeenTutorial(_storage);
     }
 
     public GameState State { get; private set; } = GameState.Menu;
     public GameSessionState Session { get; } = new();
     public bool HasValidSave { get; private set; }
+    public bool HasSeenTutorial { get; private set; }
 
     private void RefreshSaveAvailability()
     {
@@ -46,6 +49,12 @@ public sealed class GameEngine
         if (State == GameState.Menu)
         {
             HandleMenuInput(input);
+            return;
+        }
+
+        if (State == GameState.Tutorial)
+        {
+            HandleTutorialInput(input);
             return;
         }
 
@@ -133,6 +142,13 @@ public sealed class GameEngine
                 return true;
             }
 
+            if (hitbox.Id == HitboxIds.HudTutorialButton)
+            {
+                _tutorialReturnState = GameState.Playing;
+                EnterServingOverlay(GameState.Tutorial);
+                return true;
+            }
+
             if (hitbox.Id == HitboxIds.MuteButton)
             {
                 ToggleMute();
@@ -142,6 +158,30 @@ public sealed class GameEngine
         }
 
         return false;
+    }
+
+    private void HandleTutorialInput(InputState input)
+    {
+        if (!input.JustPressed)
+        {
+            return;
+        }
+
+        foreach (var hitbox in _renderer.GetTutorialHitboxes())
+        {
+            if (hitbox.Id == HitboxIds.CloseTutorialButton && hitbox.Contains(input.PointerX, input.PointerY))
+            {
+                if (!HasSeenTutorial)
+                {
+                    HasSeenTutorial = true;
+                    _saveSystem.MarkTutorialSeen(_storage);
+                }
+
+                State = _tutorialReturnState;
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+        }
     }
 
     private void EnterServingOverlay(GameState overlayState)
@@ -323,12 +363,28 @@ public sealed class GameEngine
                 return;
             }
 
+            if (hitbox.Id == HitboxIds.MenuTutorialButton)
+            {
+                _tutorialReturnState = GameState.Menu;
+                State = GameState.Tutorial;
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
             if (hitbox.Id == HitboxIds.NewGameButton)
             {
                 Session.ResetNewRun();
                 _saveSystem.Save(_storage, Session);
                 HasValidSave = true;
-                State = GameState.Playing;
+                if (!HasSeenTutorial)
+                {
+                    _tutorialReturnState = GameState.Playing;
+                    State = GameState.Tutorial;
+                }
+                else
+                {
+                    State = GameState.Playing;
+                }
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
             }
@@ -341,7 +397,14 @@ public sealed class GameEngine
             ? Array.Empty<SoundEvent>()
             : _pendingSounds.ToArray();
         _pendingSounds.Clear();
-        return _renderer.Render(State, Session, _lastInput, sounds, HasValidSave);
+        return _renderer.Render(
+            State,
+            Session,
+            _lastInput,
+            sounds,
+            HasValidSave,
+            tutorialFromMenu: _tutorialReturnState == GameState.Menu,
+            isFirstTimeTutorial: !HasSeenTutorial && _tutorialReturnState == GameState.Playing);
     }
 
     private static double ClampDeltaTime(double deltaTime) =>

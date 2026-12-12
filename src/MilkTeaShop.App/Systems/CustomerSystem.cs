@@ -40,14 +40,13 @@ public sealed class CustomerSystem
                 continue;
             }
 
-            if (customer.EnterProgress < 1.0)
+            var remainingDelta = AdvanceCustomerPhase(customer, deltaTime);
+            if (customer.Phase != CustomerPhase.SeatedWaiting || remainingDelta <= 0)
             {
-                customer.EnterProgress = Math.Min(
-                    1.0,
-                    customer.EnterProgress + deltaTime / GameConstants.CustomerEnterDurationSeconds);
+                continue;
             }
 
-            customer.Patience = Math.Max(0, customer.Patience - deltaTime);
+            customer.Patience = Math.Max(0, customer.Patience - remainingDelta);
             if (customer.Patience <= 0)
             {
                 session.CustomerSlots[i] = null;
@@ -56,6 +55,60 @@ public sealed class CustomerSystem
                 pendingSounds.Add(SoundEvent.CustomerAngry);
             }
         }
+    }
+
+    private static double AdvanceCustomerPhase(CustomerState customer, double deltaTime)
+    {
+        var remaining = deltaTime;
+
+        if (customer.Phase == CustomerPhase.EnteringCounter)
+        {
+            var duration = GameConstants.CustomerEnterDurationSeconds;
+            var needed = (1.0 - customer.PhaseProgress) * duration;
+            if (remaining + 1e-9 < needed)
+            {
+                customer.PhaseProgress = Math.Min(1.0, customer.PhaseProgress + remaining / duration);
+                customer.EnterProgress = customer.PhaseProgress;
+                return 0;
+            }
+
+            remaining = Math.Max(0, remaining - needed);
+            customer.EnterProgress = 1.0;
+            customer.Phase = CustomerPhase.OrderingAtCounter;
+            customer.PhaseProgress = 0.0;
+        }
+
+        if (customer.Phase == CustomerPhase.OrderingAtCounter)
+        {
+            var duration = GameConstants.CustomerCounterOrderDurationSeconds;
+            var needed = (1.0 - customer.PhaseProgress) * duration;
+            if (remaining + 1e-9 < needed)
+            {
+                customer.PhaseProgress = Math.Min(1.0, customer.PhaseProgress + remaining / duration);
+                return 0;
+            }
+
+            remaining = Math.Max(0, remaining - needed);
+            customer.Phase = CustomerPhase.WalkingToTable;
+            customer.PhaseProgress = 0.0;
+        }
+
+        if (customer.Phase == CustomerPhase.WalkingToTable)
+        {
+            var duration = GameConstants.CustomerWalkToTableDurationSeconds;
+            var needed = (1.0 - customer.PhaseProgress) * duration;
+            if (remaining + 1e-9 < needed)
+            {
+                customer.PhaseProgress = Math.Min(1.0, customer.PhaseProgress + remaining / duration);
+                return 0;
+            }
+
+            remaining = Math.Max(0, remaining - needed);
+            customer.Phase = CustomerPhase.SeatedWaiting;
+            customer.PhaseProgress = 1.0;
+        }
+
+        return remaining;
     }
 
     private static void UpdateSpawning(GameSessionState session, double deltaTime, IRandomSource random)
@@ -94,17 +147,23 @@ public sealed class CustomerSystem
         for (var i = 0; i < itemCount; i++)
         {
             var chosen = unlockedItems[random.NextInt(0, unlockedItems.Count)];
-            items.Add(new OrderItemState(chosen.Id));
+            DrinkSize? size = chosen.Category == MenuItemCategory.Drink
+                ? MenuCatalog.AllDrinkSizes[random.NextInt(0, MenuCatalog.AllDrinkSizes.Count)]
+                : null;
+            items.Add(new OrderItemState(chosen.Id, size));
         }
 
         var maxPatience = GetBasePatienceSeconds(session.Day, session.PatienceUpgradeLevel);
         return new CustomerState
         {
             SlotIndex = slotIndex,
+            OrderSequence = session.NextOrderSequence++,
             Order = new CustomerOrder(items),
             MaxPatience = maxPatience,
             Patience = maxPatience,
             EnterProgress = 0.0,
+            Phase = CustomerPhase.EnteringCounter,
+            PhaseProgress = 0.0,
             AvatarVariant = random.NextInt(0, 4)
         };
     }

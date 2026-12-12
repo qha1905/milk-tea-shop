@@ -60,6 +60,14 @@ public sealed class DrinkStationSystem
         pendingSounds.Add(SoundEvent.Click);
     }
 
+    public void SelectSize(GameSessionState session, DrinkSize size, List<SoundEvent> pendingSounds)
+    {
+        session.DrinkStation.SelectedSize = size;
+        session.DrinkStation.WarningMessage = null;
+        session.DrinkStation.WarningTimer = 0;
+        pendingSounds.Add(SoundEvent.Click);
+    }
+
     public void ClearCup(GameSessionState session, List<SoundEvent> pendingSounds)
     {
         session.DrinkStation.ClearSelection();
@@ -90,6 +98,7 @@ public sealed class DrinkStationSystem
 
         station.IsBrewing = true;
         station.BrewingMenuItemId = recipe.MenuItemId;
+        station.BrewingDrinkSize = station.SelectedSize;
         station.BrewElapsed = 0;
         station.BrewDuration = GetBrewDurationSeconds(session.DrinkSpeedUpgradeLevel);
         station.ClearSelection();
@@ -103,12 +112,14 @@ public sealed class DrinkStationSystem
             if (station.DrinkCounterSlots[i] is null)
             {
                 station.DrinkCounterSlots[i] = station.BrewingMenuItemId;
+                station.DrinkCounterSizes[i] = station.BrewingDrinkSize ?? DrinkSize.Small;
                 break;
             }
         }
 
         station.IsBrewing = false;
         station.BrewingMenuItemId = null;
+        station.BrewingDrinkSize = null;
         station.BrewElapsed = 0;
         station.BrewDuration = 0;
         pendingSounds.Add(SoundEvent.ItemReady);

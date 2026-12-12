@@ -32,7 +32,9 @@ public class DrinkServingTests
 
     private static GameEngine CreateStartedEngine(IRandomSource? random = null)
     {
-        var engine = new GameEngine(random ?? new FakeRandomSource(), new InMemoryStorageAdapter());
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(random ?? new FakeRandomSource(), storage);
         var newGameBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.NewGameButton);
         engine.Update(0.016, new InputState(newGameBox.X + 10, newGameBox.Y + 10, true, true, false));
         return engine;
@@ -58,7 +60,7 @@ public class DrinkServingTests
         AdvanceSeconds(engine, 1.4);
         Assert.Equal(0, engine.Session.CustomerSlots.Count(c => c != null));
 
-        // Đạt 1.5s: khách đầu tiên xuất hiện
+        // Đạt 1.5s: khách đầu tiên xuất hiện tại quầy thu ngân
         AdvanceSeconds(engine, 0.1);
         Assert.Equal(1, engine.Session.CustomerSlots.Count(c => c != null));
 
@@ -67,7 +69,7 @@ public class DrinkServingTests
         Assert.Equal(30.0, firstCustomer.MaxPatience, precision: 2);
         Assert.True(firstCustomer.EnterProgress < 1.0);
 
-        // Sau 0.5s tiếp theo: hoàn tất hoạt ảnh trượt vào và hiển thị trên Canvas
+        // Sau 0.5s tiếp theo: hoàn tất hoạt ảnh bước vào quầy và hiển thị trên Canvas
         AdvanceSeconds(engine, 0.5);
         Assert.Equal(1.0, firstCustomer.EnterProgress, precision: 2);
         var batch = engine.Render();
@@ -97,6 +99,10 @@ public class DrinkServingTests
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(2, customer.Order.Items.Count);
         Assert.Equal(PatienceLevel.Green, customer.PatienceLevel);
+
+        // Chờ khách đặt món tại quầy (0.4 + 0.55) và đi ra bàn ngồi (0.60) = 1.55s
+        AdvanceSeconds(engine, 1.55, step: 0.05);
+        Assert.Equal(CustomerPhase.SeatedWaiting, customer.Phase);
 
         var greenBatch = engine.Render();
         Assert.Contains(greenBatch.Commands, c => c.Kind == RenderCommandKind.RoundRect && c.Fill == "#4CAF50");
@@ -278,30 +284,31 @@ public class DrinkServingTests
         Assert.Contains(SoundEvent.ServeSuccess, serveBatch.SoundEvents);
         Assert.Contains(serveBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "+$25");
 
-        // Khách 2 gọi Trà đào cam sả ($22) với intValue = 1
+        // Khách 2 gọi Trà đào cam sả Size M ($22 + $4 = $26) với intValue = 1
         var engine2 = CreateStartedEngine(new FakeRandomSource(doubleValue: 0.5, intValue: 1));
         AdvanceSeconds(engine2, 1.5);
         var customer2 = Assert.Single(engine2.Session.CustomerSlots, c => c != null)!;
 
-        // Chờ 14s để PatienceRatio < 0.60 (còn <= 16/30 = 53.3%)
-        AdvanceSeconds(engine2, 14.0);
+        // Chờ khách ra bàn (1.55s) + 14s để PatienceRatio < 0.60 (còn <= 16/30 = 53.3%)
+        AdvanceSeconds(engine2, 15.6);
         Assert.True(customer2.PatienceRatio < 0.60);
 
+        ClickHitbox(engine2, HitboxIds.DrinkSize(DrinkSize.Medium));
         BrewDrink(engine2, MenuCatalog.DrinkPeachTeaId);
         ClickHitbox(engine2, HitboxIds.DrinkCounterSlot(0));
         ClickHitbox(engine2, HitboxIds.CustomerSlot(customer2.SlotIndex));
 
-        // Không có Tip -> chỉ +$22
-        Assert.Equal(22, engine2.Session.Money);
+        // Không có Tip -> chỉ +$26 (Size M)
+        Assert.Equal(26, engine2.Session.Money);
         var batch2 = engine2.Render();
-        Assert.Contains(batch2.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "+$22");
+        Assert.Contains(batch2.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "+$26");
     }
 
     [Fact]
     public void TwoItemOrder_FirstCorrectDrinkShowsTickAndKeepsCustomer_SecondCompletesOrderWithRoundedTip()
     {
-        // Sequential fake random để khách 1 gọi 2 món khác nhau: Trà sữa trân châu ($20) + Trà đào cam sả ($22)
-        var engine = CreateStartedEngine(new SequenceRandomSource([0.1], [0, 0, 1]));
+        // Sequential fake random để khách 1 gọi 2 món khác nhau Size S: Trà sữa trân châu ($20) + Trà đào cam sả ($22)
+        var engine = CreateStartedEngine(new SequenceRandomSource([0.1], [0, 0, 0, 1, 0]));
         AdvanceSeconds(engine, 1.5);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(2, customer.Order.Items.Count);
@@ -429,7 +436,7 @@ public class DrinkServingTests
     [Fact]
     public void TwoItemOrder_FirstItemDelivered_RendersGreenCheckmarkOnOrderBubble()
     {
-        var engine = CreateStartedEngine(new SequenceRandomSource([0.1], [0, 0, 1]));
+        var engine = CreateStartedEngine(new SequenceRandomSource([0.1], [0, 0, 0, 1, 0]));
         AdvanceSeconds(engine, 1.5);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
 

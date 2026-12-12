@@ -22,7 +22,9 @@ public class HudOverlaysAndAudioTests
 
     private static GameEngine CreateStartedEngine()
     {
-        var engine = new GameEngine(new FakeRandomSource(), new InMemoryStorageAdapter());
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new FakeRandomSource(), storage);
         var newGameBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.NewGameButton);
         engine.Update(0.016, new InputState(newGameBox.X + 10, newGameBox.Y + 10, true, true, false));
         engine.Render();
@@ -56,23 +58,25 @@ public class HudOverlaysAndAudioTests
         var engine = CreateStartedEngine();
         var batch = engine.Render();
 
+        var tutorialBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.HudTutorialButton);
         var recipeBookBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.RecipeBookButton);
         var muteBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.MuteButton);
         var pauseBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.PauseButton);
 
-        // Nằm trên thanh HUD (y <= 64), bên phải vùng Reputation (x = 488..748) và không chồng lấn nhau
-        Hitbox[] hudButtons = [recipeBookBox, muteBox, pauseBox];
+        // Nằm trên thanh HUD (y <= 64), bên phải vùng Reputation (x = 370..610) và không chồng lấn nhau
+        Hitbox[] hudButtons = [tutorialBox, recipeBookBox, muteBox, pauseBox];
         foreach (var box in hudButtons)
         {
-            Assert.True(box.X > 748);
+            Assert.True(box.X > 610);
             Assert.True(box.X + box.Width <= GameConstants.LogicalWidth);
             Assert.True(box.Y >= 0 && box.Y + box.Height <= 64);
         }
+        Assert.True(tutorialBox.X + tutorialBox.Width < recipeBookBox.X);
         Assert.True(recipeBookBox.X + recipeBookBox.Width < muteBox.X);
         Assert.True(muteBox.X + muteBox.Width < pauseBox.X);
 
-        // Sinh 1 khách và khởi động đồng thời máy pha trà, bếp chiên, quầy trộn
-        AdvanceSeconds(engine, 1.5);
+        // Sinh 1 khách, chờ khách ra bàn ngồi rồi khởi động đồng thời máy pha trà, bếp chiên, quầy trộn
+        AdvanceSeconds(engine, 3.1);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
 
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
@@ -136,7 +140,7 @@ public class HudOverlaysAndAudioTests
     {
         var engine = CreateStartedEngine();
 
-        AdvanceSeconds(engine, 1.5);
+        AdvanceSeconds(engine, 3.1);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
 
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
@@ -257,6 +261,8 @@ public class HudOverlaysAndAudioTests
         var newGameBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.NewGameButton);
         engine.Update(0.016, new InputState(newGameBox.X + 10, newGameBox.Y + 10, true, true, false));
         Assert.Contains(SoundEvent.Click, engine.Render().SoundEvents);
+        ClickHitbox(engine, HitboxIds.CloseTutorialButton);
+        engine.Render();
 
         // 1. Click & CustomerAngry khi sai công thức
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));

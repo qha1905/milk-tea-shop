@@ -31,6 +31,16 @@ public enum SnackDeviceType
 }
 
 /// <summary>
+/// Kích cỡ ly đồ uống mà Customer chọn khi gọi món.
+/// </summary>
+public enum DrinkSize
+{
+    Small,
+    Medium,
+    Large
+}
+
+/// <summary>
 /// Định nghĩa một nguyên liệu dùng để ghép Recipe tại Drink Station.
 /// </summary>
 public sealed record IngredientDefinition(
@@ -182,6 +192,74 @@ public static class MenuCatalog
             .Where(i => i.Group == group && activeIngredientIds.Contains(i.Id))
             .ToList();
     }
+
+    public static IReadOnlyList<DrinkSize> AllDrinkSizes { get; } =
+        [DrinkSize.Small, DrinkSize.Medium, DrinkSize.Large];
+
+    public static string GetDrinkSizeCode(DrinkSize size) => size switch
+    {
+        DrinkSize.Small => "S",
+        DrinkSize.Medium => "M",
+        DrinkSize.Large => "L",
+        _ => "M"
+    };
+
+    public static string GetDrinkSizeLabel(DrinkSize size) => size switch
+    {
+        DrinkSize.Small => "Nhỏ",
+        DrinkSize.Medium => "Vừa",
+        DrinkSize.Large => "Lớn",
+        _ => "Vừa"
+    };
+
+    public static int GetDrinkSizeSurcharge(DrinkSize size) => size switch
+    {
+        DrinkSize.Small => 0,
+        DrinkSize.Medium => 4,
+        DrinkSize.Large => 8,
+        _ => 0
+    };
+
+    public static bool TryParseDrinkSizeCode(string code, out DrinkSize size)
+    {
+        switch (code)
+        {
+            case "S":
+                size = DrinkSize.Small;
+                return true;
+            case "M":
+                size = DrinkSize.Medium;
+                return true;
+            case "L":
+                size = DrinkSize.Large;
+                return true;
+            default:
+                size = default;
+                return false;
+        }
+    }
+
+    public static int GetItemPrice(string menuItemId, DrinkSize? drinkSize = null)
+    {
+        var menu = GetMenuItem(menuItemId);
+        if (menu.Category == MenuItemCategory.Drink && drinkSize is { } size)
+        {
+            return menu.Price + GetDrinkSizeSurcharge(size);
+        }
+
+        return menu.Price;
+    }
+
+    public static string GetShortItemName(string menuItemId) => menuItemId switch
+    {
+        DrinkPearlMilkTeaId => "Trà sữa",
+        DrinkPeachTeaId => "Trà đào",
+        DrinkMatchaCheeseId => "Matcha",
+        SnackFriedFishBallsId => "Cá viên",
+        SnackMixedRicePaperId => "Bánh tráng",
+        SnackCheeseFriesId => "Khoai lắc",
+        _ => GetMenuItem(menuItemId).Name
+    };
 
     public static RecipeDefinition? FindMatchingUnlockedRecipe(
         string? baseId,

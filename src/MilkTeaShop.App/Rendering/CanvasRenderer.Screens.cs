@@ -18,21 +18,21 @@ public sealed partial class CanvasRenderer
         {
             ctx.Draw(RenderCommand.DrawGradientRect(0, 0, GameConstants.LogicalWidth, GameConstants.LogicalHeight, "#FFF6E9", "#F7DFC2"));
             RenderAwning(ctx, 0, 0, GameConstants.LogicalWidth, 68, 16, "#E07A5F", "#FFF8EE");
-            ctx.Draw(RenderCommand.DrawRoundRect(270, 125, 740, 465, 28, "#FFFDF9", "#E5C6A8", 3));
-            RenderCozyMilkTeaIllustration(ctx, 640, 235);
+            ctx.Draw(RenderCommand.DrawRoundRect(270, 114, 740, 492, 28, "#FFFDF9", "#E5C6A8", 3));
+            RenderCozyMilkTeaIllustration(ctx, 640, 224);
 
             ctx.Draw(RenderCommand.DrawText(
                 "Quán Trà Sữa & Ăn Vặt",
-                640, 345,
+                640, 334,
                 UiFont("700 44px"),
                 "#5C3D2E",
                 "center",
                 "middle"));
 
             ctx.Draw(RenderCommand.DrawText(
-                "Pha trà sữa chuẩn vị • Chế biến ăn vặt nóng giòn • Phục vụ khách hàng mỗi ngày",
-                640, 398,
-                UiFont("500 18px"),
+                "Pha trà sữa đúng Size • Chế biến ăn vặt nóng giòn • Phục vụ khách tại bàn",
+                640, 386,
+                UiFont("500 17.5px"),
                 "#8C6249",
                 "center",
                 "middle"));
@@ -42,10 +42,111 @@ public sealed partial class CanvasRenderer
         {
             RenderPushButton(ctx, ContinueHitbox, "Tiếp tục", GreenMenuButtonStyle);
             RenderPushButton(ctx, NewGameWithContinueHitbox, "Chơi mới", CoralMenuButtonStyle);
-            return;
+        }
+        else
+        {
+            RenderPushButton(ctx, NewGameHitbox, "Chơi mới", GreenMenuButtonStyle);
         }
 
-        RenderPushButton(ctx, NewGameHitbox, "Chơi mới", GreenMenuButtonStyle);
+        RenderPushButton(ctx, MenuTutorialHitbox, "Hướng dẫn chơi", CreamModalButtonStyle);
+    }
+
+    private static void RenderTutorialOverlay(RenderContext ctx)
+    {
+        if (ctx.ShouldDraw)
+        {
+            ctx.Draw(RenderCommand.DrawRect(0, 0, GameConstants.LogicalWidth, GameConstants.LogicalHeight, "#2D1E16", alpha: 0.60));
+            ctx.Draw(RenderCommand.DrawRoundRect(140, 56, 1000, 608, 24, "#FFFDF9", "#DEC3A8", 3));
+            ctx.Draw(RenderCommand.DrawRoundRect(140, 56, 1000, 74, 24, "#F4DFC8", "#DEC3A8", 2));
+            ctx.Draw(RenderCommand.DrawText(
+                "Hướng Dẫn Quản Lý Quán Trà Sữa & Ăn Vặt",
+                640, 84,
+                UiFont("700 25px"),
+                "#5C3D2E",
+                "center",
+                "middle"));
+            ctx.Draw(RenderCommand.DrawText(
+                "Có thể mở lại mục Hướng dẫn bất kỳ lúc nào từ Menu hoặc nút \"Hướng dẫn\" trên thanh trên cùng",
+                640, 112,
+                UiFont("500 13.5px"),
+                "#8C6249",
+                "center",
+                "middle"));
+
+            RenderTutorialStepCard(
+                ctx, 174, 150, 452, 198, "1", "#E07A5F",
+                "Đón khách tại quầy & Bảng Order",
+                [
+                    "• Khách ghé Quầy Thu Ngân đặt món rồi tự di chuyển",
+                    "  sang khu vực Bàn 1–4 ngồi chờ phục vụ.",
+                    "• Xem Bảng Danh Sách Order bên góc phải để biết",
+                    "  thứ tự đơn, số bàn và món nào đã giao xong (✓)."
+                ]);
+
+            RenderTutorialStepCard(
+                ctx, 654, 150, 452, 198, "2", "#7BC47F",
+                "Pha đồ uống & Chọn đúng Size (S / M / L)",
+                [
+                    "• Chọn đủ 3 nhóm: Cốt trà + Pha nền + Topping",
+                    "  (không cần đúng thứ tự), rồi chọn Size S / M / L.",
+                    "• Size M (+$4), Size L (+$8). Giao sai size sẽ làm",
+                    "  khách giận! Bấm \"Công thức\" nếu quên nguyên liệu."
+                ]);
+
+            RenderTutorialStepCard(
+                ctx, 174, 366, 452, 198, "3", "#F4B942",
+                "Chế biến ăn vặt & Khay Giữ Nóng",
+                [
+                    "• Bấm 1 lần vào món ở Bếp Chiên hoặc Quầy Trộn.",
+                    "• Hai bếp chạy song song và không bao giờ cháy khét!",
+                    "• Món xong tự đặt lên Khay Giữ Nóng (tối đa 3 phần).",
+                    "• Dùng Thùng rác nếu lỡ làm dư hoặc chọn nhầm."
+                ]);
+
+            RenderTutorialStepCard(
+                ctx, 654, 366, 452, 198, "4", "#6C9BCF",
+                "Giao món tại bàn, Tip +25% & Nâng cấp",
+                [
+                    "• Click chọn món rồi click Bàn khách, hoặc kéo-thả",
+                    "  trực tiếp món tới đúng bàn đang chờ.",
+                    "• Hoàn thành đơn khi thanh kiên nhẫn Xanh (≥60%)",
+                    "  được thưởng +25% Tip. Hết 90s sẽ mở Cửa Hàng!"
+                ]);
+        }
+
+        var buttonText = ctx.IsFirstTimeTutorial ? "Bắt đầu chơi!" : "Đã hiểu • Đóng";
+        var buttonStyle = ctx.IsFirstTimeTutorial ? GreenModalButtonStyle : CoralModalButtonStyle;
+        RenderPushButton(ctx, CloseTutorialHitbox, buttonText, buttonStyle);
+    }
+
+    private static void RenderTutorialStepCard(
+        RenderContext ctx,
+        double x,
+        double y,
+        double width,
+        double height,
+        string stepNumber,
+        string badgeColor,
+        string title,
+        string[] lines)
+    {
+        ctx.Draw(RenderCommand.DrawRoundRect(x, y, width, height, 16, "#FAF3EA", "#DEC3A8", 1.8));
+        ctx.Draw(RenderCommand.DrawCircle(x + 28, y + 30, 16, badgeColor, "#5C3D2E", 1.5));
+        ctx.Draw(RenderCommand.DrawText(stepNumber, x + 28, y + 31, UiFont("700 16px"), "#FFFFFF", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText(title, x + 54, y + 31, UiFont("700 16px"), "#5C3D2E", "left", "middle"));
+        ctx.Draw(RenderCommand.DrawLine(x + 16, y + 56, x + width - 16, y + 56, "#E6D2BE", 1.2));
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            ctx.Draw(RenderCommand.DrawText(
+                lines[i],
+                x + 20,
+                y + 82 + i * 27,
+                UiFont("500 13.5px"),
+                "#5C3D2E",
+                "left",
+                "middle"));
+        }
     }
 
     private static void RenderAwning(
@@ -146,7 +247,7 @@ public sealed partial class CanvasRenderer
             ctx.Draw(RenderCommand.DrawRoundRect(190, 84, 900, 72, 24, "#F4DFC8", "#DEC3A8", 2));
             ctx.Draw(RenderCommand.DrawText("Sổ Công Thức (Recipe Book)", 640, 110, UiFont("700 24px"), "#5C3D2E", "center", "middle"));
             ctx.Draw(RenderCommand.DrawText(
-                "Công thức đồ uống đã mở khóa • Thời gian chơi đang tạm dừng",
+                "Size S (giá gốc) • Size M (+$4) • Size L (+$8) • Thời gian chơi đang tạm dừng",
                 640, 138,
                 UiFont("500 13.5px"),
                 "#8C6249",

@@ -38,7 +38,9 @@ public class DayCycleAndShopTests
 
     private static GameEngine CreateStartedEngine(IRandomSource? random = null)
     {
-        var engine = new GameEngine(random ?? new SequenceRandomSource([0.5], [0]), new InMemoryStorageAdapter());
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(random ?? new SequenceRandomSource([0.5], [0]), storage);
         var newGameBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.NewGameButton);
         engine.Update(0.016, new InputState(newGameBox.X + 10, newGameBox.Y + 10, true, true, false));
         engine.Render();
@@ -209,9 +211,9 @@ public class DayCycleAndShopTests
         Assert.DoesNotContain(lockedBatch.Hitboxes, h => h.Id == HitboxIds.Ingredient(MenuCatalog.IngCreamCheeseId));
         Assert.DoesNotContain(lockedBatch.Hitboxes, h => h.Id == HitboxIds.SnackButton(MenuCatalog.SnackCheeseFriesId));
 
-        // Cho phép random chọn được món thứ 5 (Matcha Kem Cheese ở index 2 trong AllMenuItems) và món thứ 6 (Khoai tây lắc phô mai ở index 5)
-        // Sequence: slot 0, 2 items (0.1 < 0.28), item0=index 2 (Matcha Kem Cheese), item1=index 5 (Khoai tây lắc phô mai)
-        var engine = CreateStartedEngine(new SequenceRandomSource([0.1, 0.5], [0, 2, 5, 0]));
+        // Cho phép random chọn được món thứ 5 (Matcha Kem Cheese ở index 2, size 0 = S) và món thứ 6 (Khoai tây lắc phô mai ở index 5)
+        // Sequence: slot 0, 2 items (0.1 < 0.28), item0=index 2 (Matcha Kem Cheese), size=0 (S), item1=index 5 (Khoai tây lắc phô mai)
+        var engine = CreateStartedEngine(new SequenceRandomSource([0.1, 0.5], [0, 2, 0, 5, 0]));
         engine.Session.Money = 200;
         engine.Session.TimeRemaining = 0.1;
         AdvanceSeconds(engine, 0.1);

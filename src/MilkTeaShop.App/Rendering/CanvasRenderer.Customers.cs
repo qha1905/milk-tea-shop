@@ -1,9 +1,13 @@
+using MilkTeaShop.App.Core;
 using MilkTeaShop.App.Models;
 
 namespace MilkTeaShop.App.Rendering;
 
 public sealed partial class CanvasRenderer
 {
+    private const double CashierOrderSpotX = 222.0;
+    private const double CashierOrderSpotY = 250.0;
+
     private enum SnackIconShape
     {
         SkeweredBalls,
@@ -32,15 +36,28 @@ public sealed partial class CanvasRenderer
     private static SnackVisualConfig GetSnackVisual(string menuItemId) =>
         SnackVisualsById.TryGetValue(menuItemId, out var config) ? config : DefaultSnackVisual;
 
+    private static double GetTableCenterX(int slotIndex) => 372.0 + slotIndex * 174.0;
+
     private static Hitbox GetCustomerSlotHitbox(int slotIndex)
     {
-        var centerX = 240.0 + slotIndex * 265.0;
-        return new Hitbox(HitboxIds.CustomerSlot(slotIndex), centerX - 95, 92, 190, 238);
+        var centerX = GetTableCenterX(slotIndex);
+        return new Hitbox(HitboxIds.CustomerSlot(slotIndex), centerX - 80, 82, 160, 262);
     }
 
     private static void RenderCustomers(RenderContext ctx)
     {
         var slots = ctx.Session.CustomerSlots;
+
+        // Vẽ trước phần lưng ghế gỗ cho cả 4 bàn ở khu ngồi lại
+        if (ctx.ShouldDraw)
+        {
+            for (var i = 0; i < GameConstants.MaxCustomerSlots; i++)
+            {
+                RenderTableChairBack(ctx, GetTableCenterX(i));
+            }
+        }
+
+        // Đăng ký hitbox bàn cho khách đang có và vẽ khách đang ngồi tại bàn hoặc đang di chuyển
         for (var i = 0; i < slots.Length; i++)
         {
             var customer = slots[i];
@@ -56,15 +73,125 @@ public sealed partial class CanvasRenderer
                 continue;
             }
 
-            var ease = 1.0 - Math.Pow(1.0 - customer.EnterProgress, 3);
-            var slideOffset = (1.0 - ease) * -90.0;
-            var cx = hitbox.X + hitbox.Width / 2 + slideOffset;
-            var cy = 266.0;
-
+            var tableX = GetTableCenterX(i);
+            var (cx, cy) = ResolveCustomerPosition(customer, tableX);
             RenderCustomerAvatar(ctx, cx, cy, customer);
-            RenderOrderBubble(ctx, cx, 138.0, customer);
-            RenderPatienceBar(ctx, cx - 54, 198.0, 108.0, 11.0, customer);
+
+            if (customer.Phase == CustomerPhase.OrderingAtCounter)
+            {
+                RenderOrderingCounterSpeechBubble(ctx, cx, cy - 68, customer);
+            }
         }
+
+        // Vẽ mặt bàn gỗ, số bàn và các món đã giao lên trên thân dưới của khách ngồi bàn
+        if (!ctx.ShouldDraw)
+        {
+            return;
+        }
+
+        for (var i = 0; i < GameConstants.MaxCustomerSlots; i++)
+        {
+            var tableX = GetTableCenterX(i);
+            var customer = slots[i];
+            var isHighlighted = customer is not null
+                && (ctx.Session.ServingInteraction.SelectedSlot is not null || ctx.Session.ServingInteraction.IsDragging)
+                && ctx.IsHovered(GetCustomerSlotHitbox(i));
+
+            RenderTableForeground(ctx, tableX, i + 1, customer, isHighlighted);
+
+            if (customer is not null && customer.Phase is CustomerPhase.WalkingToTable or CustomerPhase.SeatedWaiting)
+            {
+                RenderOrderBubble(ctx, tableX, 122.0, customer);
+                RenderPatienceBar(ctx, tableX - 50, 168.0, 100.0, 11.0, customer);
+            }
+        }
+    }
+
+    private static (double X, double Y) ResolveCustomerPosition(CustomerState customer, double tableCenterX)
+    {
+        return customer.Phase switch
+        {
+            CustomerPhase.EnteringCounter => (
+                CashierOrderSpotX + (1.0 - EaseOutCubic(customer.PhaseProgress)) * 45.0,
+                CashierOrderSpotY + (1.0 - EaseOutCubic(customer.PhaseProgress)) * 22.0),
+            CustomerPhase.OrderingAtCounter => (
+                CashierOrderSpotX,
+                CashierOrderSpotY - Math.Sin(customer.PhaseProgress * Math.PI * 2) * 2.5),
+            CustomerPhase.WalkingToTable => (
+                CashierOrderSpotX + (tableCenterX - CashierOrderSpotX) * EaseInOutCubic(customer.PhaseProgress),
+                246.0 - Math.Abs(Math.Sin(customer.PhaseProgress * Math.PI * 4)) * 7.0),
+            _ => (tableCenterX, 240.0)
+        };
+    }
+
+    private static double EaseOutCubic(double t)
+    {
+        var clamped = Math.Clamp(t, 0, 1);
+        return 1.0 - Math.Pow(1.0 - clamped, 3);
+    }
+
+    private static double EaseInOutCubic(double t)
+    {
+        var clamped = Math.Clamp(t, 0, 1);
+        return clamped < 0.5
+            ? 4 * clamped * clamped * clamped
+            : 1 - Math.Pow(-2 * clamped + 2, 3) / 2;
+    }
+
+    private static void RenderTableChairBack(RenderContext ctx, double cx)
+    {
+        // Chân ghế & lưng ghế gỗ ấm cúng
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 28, 224, 56, 36, 10, "#C98D5B", "#8C5A3C", 1.8));
+        ctx.Draw(RenderCommand.DrawRect(cx - 22, 258, 8, 30, "#A86D43", "#7C4D2B", 1.3));
+        ctx.Draw(RenderCommand.DrawRect(cx + 14, 258, 8, 30, "#A86D43", "#7C4D2B", 1.3));
+    }
+
+    private static void RenderTableForeground(
+        RenderContext ctx,
+        double cx,
+        int tableNumber,
+        CustomerState? customer,
+        bool isHighlighted)
+    {
+        // Chân bàn gỗ
+        ctx.Draw(RenderCommand.DrawRect(cx - 8, 304, 16, 34, "#8C5A3C", "#5C3D2E", 1.5));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 32, 332, 64, 9, 4, "#7C4D2B", "#5C3D2E", 1.4));
+
+        // Mặt bàn gỗ
+        var tableStroke = isHighlighted ? "#E07A5F" : "#7C4D2B";
+        var tableStrokeWidth = isHighlighted ? 3.2 : 2.0;
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 56, 278, 112, 28, 10, "#DFAC7C", tableStroke, tableStrokeWidth));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 52, 282, 104, 10, 5, "#F2CFA9", alpha: 0.75));
+
+        // Thẻ số bàn
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 24, 290, 48, 16, 5, "#5C3D2E"));
+        ctx.Draw(RenderCommand.DrawText($"Bàn {tableNumber}", cx, 298, UiFont("700 10px"), "#FFF8EE", "center", "middle"));
+
+        // Nếu đơn 2 món đã giao xong món đầu tiên thì đặt món đó lên mặt bàn
+        if (customer is null || customer.Phase != CustomerPhase.SeatedWaiting)
+        {
+            return;
+        }
+
+        var servedIndex = 0;
+        foreach (var item in customer.Order.Items)
+        {
+            if (!item.IsCompleted)
+            {
+                continue;
+            }
+
+            var menu = MenuCatalog.GetMenuItem(item.MenuItemId);
+            var itemX = servedIndex == 0 ? cx - 34 : cx + 34;
+            RenderMiniMenuItemIcon(ctx, itemX, 272, menu, 0.52);
+            servedIndex++;
+        }
+    }
+
+    private static void RenderOrderingCounterSpeechBubble(RenderContext ctx, double cx, double cy, CustomerState customer)
+    {
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 46, cy - 20, 92, 36, 10, "#FFFFFF", "#E07A5F", 1.8));
+        ctx.Draw(RenderCommand.DrawText($"Đặt Bàn {customer.TableNumber}", cx, cy - 2, UiFont("700 11px"), "#5C3D2E", "center", "middle"));
     }
 
     private static void RenderCustomerAvatar(RenderContext ctx, double cx, double cy, CustomerState customer)
@@ -74,33 +201,33 @@ public sealed partial class CanvasRenderer
         var shirt = shirtColors[customer.AvatarVariant % shirtColors.Length];
         var hair = hairColors[customer.AvatarVariant % hairColors.Length];
 
-        ctx.Draw(RenderCommand.DrawRoundRect(cx - 32, cy + 12, 64, 52, 18, shirt, "#5C3D2E", 2));
-        ctx.Draw(RenderCommand.DrawCircle(cx, cy - 14, 28, hair));
-        ctx.Draw(RenderCommand.DrawCircle(cx, cy - 10, 24, "#FDE2C8", "#5C3D2E", 2));
-        ctx.Draw(RenderCommand.DrawArc(cx, cy - 15, 24, Math.PI, Math.PI * 2, null, 0, hair));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 28, cy + 10, 56, 46, 16, shirt, "#5C3D2E", 2));
+        ctx.Draw(RenderCommand.DrawCircle(cx, cy - 12, 25, hair));
+        ctx.Draw(RenderCommand.DrawCircle(cx, cy - 8, 21.5, "#FDE2C8", "#5C3D2E", 2));
+        ctx.Draw(RenderCommand.DrawArc(cx, cy - 13, 21.5, Math.PI, Math.PI * 2, null, 0, hair));
 
-        ctx.Draw(RenderCommand.DrawCircle(cx - 8, cy - 10, 2.8, "#3E271D"));
-        ctx.Draw(RenderCommand.DrawCircle(cx + 8, cy - 10, 2.8, "#3E271D"));
+        ctx.Draw(RenderCommand.DrawCircle(cx - 7, cy - 8, 2.5, "#3E271D"));
+        ctx.Draw(RenderCommand.DrawCircle(cx + 7, cy - 8, 2.5, "#3E271D"));
 
         if (customer.PatienceLevel == PatienceLevel.Green)
         {
-            ctx.Draw(RenderCommand.DrawArc(cx, cy - 3, 7, 0.15 * Math.PI, 0.85 * Math.PI, "#3E271D", 2));
+            ctx.Draw(RenderCommand.DrawArc(cx, cy - 2, 6.5, 0.15 * Math.PI, 0.85 * Math.PI, "#3E271D", 2));
         }
         else if (customer.PatienceLevel == PatienceLevel.Yellow)
         {
-            ctx.Draw(RenderCommand.DrawLine(cx - 6, cy + 2, cx + 6, cy + 2, "#3E271D", 2));
+            ctx.Draw(RenderCommand.DrawLine(cx - 5.5, cy + 2, cx + 5.5, cy + 2, "#3E271D", 2));
         }
         else
         {
-            ctx.Draw(RenderCommand.DrawArc(cx, cy + 6, 7, 1.15 * Math.PI, 1.85 * Math.PI, "#A8332A", 2));
+            ctx.Draw(RenderCommand.DrawArc(cx, cy + 5, 6.5, 1.15 * Math.PI, 1.85 * Math.PI, "#A8332A", 2));
         }
     }
 
     private static void RenderOrderBubble(RenderContext ctx, double cx, double cy, CustomerState customer)
     {
         var count = customer.Order.Items.Count;
-        var width = count == 2 ? 156.0 : 94.0;
-        var height = 62.0;
+        var width = count == 2 ? 148.0 : 94.0;
+        var height = 64.0;
         var bx = cx - width / 2;
         var by = cy - height / 2;
 
@@ -110,18 +237,49 @@ public sealed partial class CanvasRenderer
         {
             var item = customer.Order.Items[i];
             var menu = MenuCatalog.GetMenuItem(item.MenuItemId);
-            var itemCx = count == 1 ? cx : bx + 42 + i * 72;
-            var itemCy = cy - 2;
+            var itemCx = count == 1 ? cx : bx + 39 + i * 70;
+            var itemCy = cy + 2;
 
             RenderMiniMenuItemIcon(ctx, itemCx, itemCy, menu, 0.62);
 
+            if (item.DrinkSize is { } size)
+            {
+                RenderDrinkSizeBadge(ctx, itemCx - 17, itemCy - 14, size, radius: 9.5);
+            }
+
             if (item.IsCompleted)
             {
-                ctx.Draw(RenderCommand.DrawCircle(itemCx + 15, itemCy - 12, 9, "#4CAF50", "#FFFFFF", 1.5));
-                ctx.Draw(RenderCommand.DrawLine(itemCx + 11, itemCy - 12, itemCx + 14, itemCy - 9, "#FFFFFF", 2.2));
-                ctx.Draw(RenderCommand.DrawLine(itemCx + 14, itemCy - 9, itemCx + 19, itemCy - 15, "#FFFFFF", 2.2));
+                ctx.Draw(RenderCommand.DrawCircle(itemCx + 15, itemCy - 14, 9, "#4CAF50", "#FFFFFF", 1.5));
+                ctx.Draw(RenderCommand.DrawLine(itemCx + 11, itemCy - 14, itemCx + 14, itemCy - 11, "#FFFFFF", 2.2));
+                ctx.Draw(RenderCommand.DrawLine(itemCx + 14, itemCy - 11, itemCx + 19, itemCy - 17, "#FFFFFF", 2.2));
             }
         }
+    }
+
+    private static void RenderDrinkSizeBadge(
+        RenderContext ctx,
+        double cx,
+        double cy,
+        DrinkSize size,
+        double radius = 10.5)
+    {
+        var (fill, stroke, textColor) = size switch
+        {
+            DrinkSize.Small => ("#E3F2FD", "#5B9BD5", "#1F578A"),
+            DrinkSize.Medium => ("#FFF0D6", "#E69138", "#9C5308"),
+            DrinkSize.Large => ("#FCE4EC", "#D85A7F", "#8E2448"),
+            _ => ("#FFF0D6", "#E69138", "#9C5308")
+        };
+
+        ctx.Draw(RenderCommand.DrawCircle(cx, cy, radius, fill, stroke, 1.5));
+        ctx.Draw(RenderCommand.DrawText(
+            MenuCatalog.GetDrinkSizeCode(size),
+            cx,
+            cy + 0.5,
+            UiFont(radius >= 10.5 ? "700 11px" : "700 10px"),
+            textColor,
+            "center",
+            "middle"));
     }
 
     private static void RenderPatienceBar(

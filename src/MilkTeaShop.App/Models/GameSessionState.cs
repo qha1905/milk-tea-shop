@@ -26,10 +26,25 @@ public sealed class GameSessionState
 
     public CustomerState?[] CustomerSlots { get; } = new CustomerState?[GameConstants.MaxCustomerSlots];
     public double CustomerSpawnTimer { get; set; } = GameConstants.FirstCustomerSpawnDelaySeconds;
+    public int NextOrderSequence { get; set; } = 1;
+    public double ElapsedVisualTime { get; set; }
     public DrinkStationState DrinkStation { get; } = new();
     public SnackStationState SnackStation { get; } = new();
     public ServingInteractionState ServingInteraction { get; } = new();
     public List<FloatingTextState> FloatingTexts { get; } = [];
+
+    public bool IsKitchenBusy =>
+        DrinkStation.IsBrewing || SnackStation.ActiveCookingCount > 0;
+
+    public bool HasCustomerAtCashier =>
+        CustomerSlots.Any(c => c is { Phase: CustomerPhase.EnteringCounter or CustomerPhase.OrderingAtCounter });
+
+    public IReadOnlyList<CustomerState> GetActiveOrderQueue() =>
+        CustomerSlots
+            .Where(c => c is not null)
+            .Select(c => c!)
+            .OrderBy(c => c.OrderSequence)
+            .ToList();
 
     public void ResetNewRun()
     {
@@ -62,6 +77,20 @@ public sealed class GameSessionState
             ? DrinkStation.DrinkCounterSlots
             : SnackStation.WarmingTraySlots;
 
+    public DrinkSize? GetTrayItemSize(ServingSlotRef slot) =>
+        slot.Kind == ServingTrayKind.DrinkCounter
+            ? DrinkStation.DrinkCounterSizes[slot.SlotIndex]
+            : null;
+
+    public void ClearTrayItem(ServingSlotRef slot)
+    {
+        GetTraySlots(slot.Kind)[slot.SlotIndex] = null;
+        if (slot.Kind == ServingTrayKind.DrinkCounter)
+        {
+            DrinkStation.DrinkCounterSizes[slot.SlotIndex] = null;
+        }
+    }
+
     public void ResetForDay()
     {
         TimeRemaining = GameConstants.ServingDurationSeconds;
@@ -70,6 +99,8 @@ public sealed class GameSessionState
         DayRevenue = 0;
         Array.Clear(CustomerSlots);
         CustomerSpawnTimer = GameConstants.FirstCustomerSpawnDelaySeconds;
+        NextOrderSequence = 1;
+        ElapsedVisualTime = 0;
         DrinkStation.Reset();
         SnackStation.Reset();
         ServingInteraction.Reset();

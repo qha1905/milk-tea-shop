@@ -16,6 +16,8 @@ public static class GameConstants
     public const int MaxCustomerSlots = 4;
     public const double FirstCustomerSpawnDelaySeconds = 1.5;
     public const double CustomerEnterDurationSeconds = 0.4;
+    public const double CustomerCounterOrderDurationSeconds = 0.55;
+    public const double CustomerWalkToTableDurationSeconds = 0.60;
 
     public const double DrinkBrewDurationSeconds = 2.2;
     public const int MaxDrinkCounterCapacity = 2;
@@ -27,4 +29,5 @@ public static class GameConstants
     public const double TipRate = 0.25;
 
     public const string SaveStorageKey = "milk-tea-shop-save-v1";
+    public const string TutorialSeenStorageKey = "milk-tea-shop-tutorial-seen-v1";
 }

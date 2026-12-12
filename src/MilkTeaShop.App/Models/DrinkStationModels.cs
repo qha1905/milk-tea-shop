@@ -10,9 +10,11 @@ public sealed class DrinkStationState
     public string? SelectedBaseId { get; set; }
     public string? SelectedMixId { get; set; }
     public string? SelectedToppingId { get; set; }
+    public DrinkSize SelectedSize { get; set; } = DrinkSize.Small;
 
     public bool IsBrewing { get; set; }
     public string? BrewingMenuItemId { get; set; }
+    public DrinkSize? BrewingDrinkSize { get; set; }
     public double BrewElapsed { get; set; }
     public double BrewDuration { get; set; }
 
@@ -20,6 +22,7 @@ public sealed class DrinkStationState
     public double WarningTimer { get; set; }
 
     public string?[] DrinkCounterSlots { get; } = new string?[GameConstants.MaxDrinkCounterCapacity];
+    public DrinkSize?[] DrinkCounterSizes { get; } = new DrinkSize?[GameConstants.MaxDrinkCounterCapacity];
     public int DrinkCounterCount => DrinkCounterSlots.Count(s => s is not null);
 
     public int? SelectedCounterSlot { get; set; }
@@ -39,11 +42,14 @@ public sealed class DrinkStationState
     public void Reset()
     {
         ClearSelection();
+        SelectedSize = DrinkSize.Small;
         IsBrewing = false;
         BrewingMenuItemId = null;
+        BrewingDrinkSize = null;
         BrewElapsed = 0;
         BrewDuration = 0;
         Array.Clear(DrinkCounterSlots);
+        Array.Clear(DrinkCounterSizes);
         SelectedCounterSlot = null;
     }
 }

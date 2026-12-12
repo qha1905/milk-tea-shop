@@ -36,6 +36,7 @@ public sealed class ServingPhaseSystem
 
         var stepDelta = Math.Min(deltaTime, session.TimeRemaining);
         session.TimeRemaining = Math.Max(0, session.TimeRemaining - stepDelta);
+        session.ElapsedVisualTime += stepDelta;
         if (session.TimeRemaining <= 1e-9)
         {
             session.TimeRemaining = 0;
@@ -72,6 +73,12 @@ public sealed class ServingPhaseSystem
             if (HitboxIds.TryParseSuffix(hitbox.Id, HitboxIds.IngredientPrefix, out var ingredientId))
             {
                 _drinkStationSystem.SelectIngredient(session, ingredientId, pendingSounds);
+                return;
+            }
+
+            if (HitboxIds.TryParseDrinkSize(hitbox.Id, out var drinkSize))
+            {
+                _drinkStationSystem.SelectSize(session, drinkSize, pendingSounds);
                 return;
             }
 

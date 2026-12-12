@@ -38,7 +38,9 @@ public class SnackStationTests
 
     private static GameEngine CreateStartedEngine(IRandomSource? random = null)
     {
-        var engine = new GameEngine(random ?? new SequenceRandomSource([0.5], [0]), new InMemoryStorageAdapter());
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(random ?? new SequenceRandomSource([0.5], [0]), storage);
         var newGameBox = Assert.Single(engine.Render().Hitboxes, h => h.Id == HitboxIds.NewGameButton);
         engine.Update(0.016, new InputState(newGameBox.X + 10, newGameBox.Y + 10, true, true, false));
         return engine;
@@ -58,9 +60,9 @@ public class SnackStationTests
     [Fact]
     public void NewGame_UnlocksDefaultSnacks_AndCustomersCanOrderSnacksAndMixedTwoItemOrders()
     {
-        // Slot 0, 2 items (0.1 < 0.20): item 0 (index 0 = Trà sữa trân châu), item 1 (index 2 = Cá viên chiên)
+        // Slot 0, 2 items (0.1 < 0.20): item 0 (index 0 = Trà sữa trân châu, size 0 = S), item 1 (index 2 = Cá viên chiên)
         // Sau đó khách 2 ở slot 0 (còn 3 slot trống: NextInt -> 0 => slot 1), 1 item (0.5 >= 0.20), index 3 = Bánh tráng trộn
-        var random = new SequenceRandomSource([0.1, 0.5], [0, 0, 2, 0, 0, 3, 1]);
+        var random = new SequenceRandomSource([0.1, 0.5], [0, 0, 0, 2, 0, 0, 3, 1]);
         var engine = CreateStartedEngine(random);
 
         Assert.Contains(MenuCatalog.SnackFriedFishBallsId, engine.Session.UnlockedMenuItemIds);
@@ -293,8 +295,8 @@ public class SnackStationTests
     [Fact]
     public void MixedTwoItemOrder_DeliverSnackThenDrink_ShowsGreenTickAndPaysTotalWithRoundedTip()
     {
-        // Khách gọi 2 món: Trà sữa trân châu ($20) + Cá viên chiên ($18)
-        var engine = CreateStartedEngine(new SequenceRandomSource([0.1], [0, 0, 2]));
+        // Khách gọi 2 món: Trà sữa trân châu Size S ($20) + Cá viên chiên ($18)
+        var engine = CreateStartedEngine(new SequenceRandomSource([0.1], [0, 0, 0, 2]));
         AdvanceSeconds(engine, 1.5);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(2, customer.Order.Items.Count);

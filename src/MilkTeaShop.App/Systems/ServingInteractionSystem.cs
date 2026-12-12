@@ -160,6 +160,7 @@ public sealed class ServingInteractionSystem
         List<SoundEvent> pendingSounds)
     {
         var menuItemId = GetSlotItem(session, slot);
+        var servedSize = session.GetTrayItemSize(slot);
         var customer = session.CustomerSlots[customerSlot];
         if (menuItemId is null || customer is null)
         {
@@ -168,18 +169,22 @@ public sealed class ServingInteractionSystem
 
         ClearSlotItem(session, slot);
 
-        var matchingItem = customer.Order.Items.FirstOrDefault(i => i.MenuItemId == menuItemId && !i.IsCompleted);
+        var matchingItem = customer.Order.Items.FirstOrDefault(i =>
+            i.MenuItemId == menuItemId
+            && i.DrinkSize == servedSize
+            && !i.IsCompleted);
         var centerX = customerHitbox.X + customerHitbox.Width / 2;
         var textY = customerHitbox.Y + 45;
 
         if (matchingItem is null)
         {
+            var isWrongSize = customer.Order.Items.Any(i => i.MenuItemId == menuItemId && !i.IsCompleted);
             session.CustomerSlots[customerSlot] = null;
             session.CustomersLost++;
             session.Reputation = Math.Max(0, session.Reputation - 1);
             session.FloatingTexts.Add(new FloatingTextState
             {
-                Text = "-1 ♥",
+                Text = isWrongSize ? "Sai size! -1 ♥" : "-1 ♥",
                 X = centerX,
                 Y = textY,
                 Color = "#E05A47"
@@ -235,7 +240,7 @@ public sealed class ServingInteractionSystem
         session.GetTraySlots(slot.Kind)[slot.SlotIndex];
 
     private static void ClearSlotItem(GameSessionState session, ServingSlotRef slot) =>
-        session.GetTraySlots(slot.Kind)[slot.SlotIndex] = null;
+        session.ClearTrayItem(slot);
 
     private static Hitbox? FindHitboxAt(IReadOnlyList<Hitbox> hitboxes, double x, double y)
     {
