@@ -5,6 +5,7 @@ namespace MilkTeaShop.App.Models;
 /// </summary>
 public static class HitboxIds
 {
+    public const string ContinueButton = "menu_continue";
     public const string NewGameButton = "menu_new_game";
     public const string ClearDrinkButton = "drink_clear";
     public const string BrewDrinkButton = "drink_brew";
@@ -16,6 +17,8 @@ public static class HitboxIds
     public const string ResumeButton = "pause_resume";
     public const string BackToMenuButton = "pause_menu";
     public const string CloseRecipeBookButton = "recipe_book_close";
+    public const string RetryDayButton = "gameover_retry_day";
+    public const string RestartRunButton = "gameover_restart";
 
     public static string CustomerSlot(int slotIndex) => $"customer_slot_{slotIndex}";
     public static string Ingredient(string ingredientId) => $"ingredient_{ingredientId}";

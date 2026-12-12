@@ -9,5 +9,6 @@ public enum GameState
     Playing,
     Paused,
     RecipeBook,
-    Shop
+    Shop,
+    GameOver
 }

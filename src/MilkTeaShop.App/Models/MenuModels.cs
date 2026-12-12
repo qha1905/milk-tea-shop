@@ -135,6 +135,8 @@ public static class MenuCatalog
 
     public static MenuItemDefinition GetMenuItem(string id) => MenuItemsById[id];
 
+    public static bool ContainsMenuItem(string id) => MenuItemsById.ContainsKey(id);
+
     public static IngredientDefinition GetIngredient(string id) => IngredientsById[id];
 
     public static IReadOnlyList<MenuItemDefinition> GetUnlockedMenuItems(IReadOnlySet<string> unlockedIds) =>

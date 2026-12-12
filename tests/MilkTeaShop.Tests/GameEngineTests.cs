@@ -111,8 +111,9 @@ public class GameEngineTests
         engine.Update(5.0, InputState.Empty);
         Assert.Equal(88.4, engine.Session.TimeRemaining, precision: 2);
 
-        // Chạy hết 90s -> kẹp ở 0s
-        for (var i = 0; i < 900; i++)
+        // Chạy vượt quá thời gian còn lại cuối ca (tránh AFK 67.5s kích hoạt GameOver do hết Patience) -> kẹp ở 0s
+        engine.Session.TimeRemaining = 0.5;
+        for (var i = 0; i < 10; i++)
         {
             engine.Update(0.1, InputState.Empty);
         }

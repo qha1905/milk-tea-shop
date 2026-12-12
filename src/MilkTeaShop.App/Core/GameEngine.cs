@@ -14,6 +14,7 @@ public sealed class GameEngine
     private readonly CanvasRenderer _renderer;
     private readonly ServingPhaseSystem _servingPhaseSystem;
     private readonly ShopPhaseSystem _shopPhaseSystem;
+    private readonly SaveSystem _saveSystem;
     private readonly List<SoundEvent> _pendingSounds = new();
     private InputState _lastInput = InputState.Empty;
 
@@ -24,10 +25,18 @@ public sealed class GameEngine
         _renderer = new CanvasRenderer();
         _servingPhaseSystem = new ServingPhaseSystem();
         _shopPhaseSystem = new ShopPhaseSystem();
+        _saveSystem = new SaveSystem();
+        RefreshSaveAvailability();
     }
 
     public GameState State { get; private set; } = GameState.Menu;
     public GameSessionState Session { get; } = new();
+    public bool HasValidSave { get; private set; }
+
+    private void RefreshSaveAvailability()
+    {
+        HasValidSave = _saveSystem.Load(_storage) is not null;
+    }
 
     public void Update(double deltaTime, InputState input)
     {
@@ -50,6 +59,11 @@ public sealed class GameEngine
 
             var gameplayInput = muteClicked ? InputState.Empty : input;
             _servingPhaseSystem.Update(Session, clampedDelta, gameplayInput, hitboxes, _random, _pendingSounds);
+            if (Session.Reputation <= 0)
+            {
+                TransitionToGameOver();
+                return;
+            }
             if (Session.TimeRemaining <= 0)
             {
                 TransitionToShop();
@@ -79,8 +93,16 @@ public sealed class GameEngine
 
             if (_shopPhaseSystem.Update(Session, input, hitboxes, _pendingSounds))
             {
+                _saveSystem.Save(_storage, Session);
+                HasValidSave = true;
                 State = GameState.Playing;
             }
+            return;
+        }
+
+        if (State == GameState.GameOver)
+        {
+            HandleGameOverInput(input);
         }
     }
 
@@ -152,6 +174,7 @@ public sealed class GameEngine
     private void ToggleMute()
     {
         Session.IsMuted = !Session.IsMuted;
+        _saveSystem.UpdateMuted(_storage, Session.IsMuted);
         if (!Session.IsMuted)
         {
             _pendingSounds.Add(SoundEvent.Click);
@@ -200,6 +223,7 @@ public sealed class GameEngine
             if (hitbox.Id == HitboxIds.BackToMenuButton)
             {
                 Session.ServingInteraction.Reset();
+                RefreshSaveAvailability();
                 State = GameState.Menu;
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
@@ -210,11 +234,71 @@ public sealed class GameEngine
     private void TransitionToShop()
     {
         Session.TimeRemaining = 0;
+        ClearActiveSelections();
+        State = GameState.Shop;
+        _pendingSounds.Add(SoundEvent.DayComplete);
+    }
+
+    private void TransitionToGameOver()
+    {
+        Session.Reputation = 0;
+        ClearActiveSelections();
+        State = GameState.GameOver;
+    }
+
+    private void ClearActiveSelections()
+    {
         Session.ServingInteraction.Reset();
         Session.DrinkStation.SelectedCounterSlot = null;
         Session.SnackStation.SelectedTraySlot = null;
-        State = GameState.Shop;
-        _pendingSounds.Add(SoundEvent.DayComplete);
+    }
+
+    private void HandleGameOverInput(InputState input)
+    {
+        if (!input.JustPressed)
+        {
+            return;
+        }
+
+        foreach (var hitbox in _renderer.GetGameOverHitboxes())
+        {
+            if (!hitbox.Contains(input.PointerX, input.PointerY))
+            {
+                continue;
+            }
+
+            if (hitbox.Id == HitboxIds.RetryDayButton)
+            {
+                var saved = _saveSystem.Load(_storage);
+                if (saved is not null)
+                {
+                    _saveSystem.ApplyToSession(saved, Session);
+                }
+                else if (Session.Day <= GameConstants.InitialDay)
+                {
+                    Session.ResetNewRun();
+                }
+                else
+                {
+                    Session.Reputation = GameConstants.MaxReputation;
+                    Session.ResetForDay();
+                }
+
+                State = GameState.Playing;
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.RestartRunButton)
+            {
+                _saveSystem.Clear(_storage);
+                HasValidSave = false;
+                Session.ResetNewRun();
+                State = GameState.Playing;
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+        }
     }
 
     private void HandleMenuInput(InputState input)
@@ -224,11 +308,33 @@ public sealed class GameEngine
             return;
         }
 
-        foreach (var hitbox in _renderer.GetMenuHitboxes())
+        foreach (var hitbox in _renderer.GetMenuHitboxes(HasValidSave))
         {
-            if (hitbox.Id == HitboxIds.NewGameButton && hitbox.Contains(input.PointerX, input.PointerY))
+            if (!hitbox.Contains(input.PointerX, input.PointerY))
+            {
+                continue;
+            }
+
+            if (hitbox.Id == HitboxIds.ContinueButton && HasValidSave)
+            {
+                var saved = _saveSystem.Load(_storage);
+                if (saved is not null)
+                {
+                    _saveSystem.ApplyToSession(saved, Session);
+                    State = GameState.Playing;
+                    _pendingSounds.Add(SoundEvent.Click);
+                    return;
+                }
+
+                RefreshSaveAvailability();
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.NewGameButton)
             {
                 Session.ResetNewRun();
+                _saveSystem.Save(_storage, Session);
+                HasValidSave = true;
                 State = GameState.Playing;
                 _pendingSounds.Add(SoundEvent.Click);
                 return;
@@ -242,7 +348,7 @@ public sealed class GameEngine
             ? Array.Empty<SoundEvent>()
             : _pendingSounds.ToArray();
         _pendingSounds.Clear();
-        return _renderer.Render(State, Session, _lastInput, sounds);
+        return _renderer.Render(State, Session, _lastInput, sounds, HasValidSave);
     }
 
     private static double ClampDeltaTime(double deltaTime) =>
