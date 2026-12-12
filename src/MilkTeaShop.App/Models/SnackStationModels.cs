@@ -39,11 +39,12 @@ public sealed class SnackStationState
     public SnackDeviceState Mixer { get; } = new(SnackDeviceType.Mixer);
 
     public string?[] WarmingTraySlots { get; } = new string?[GameConstants.MaxWarmingTrayCapacity];
+    public int TrayCapacity { get; set; } = GameConstants.BaseWarmingTrayCapacity;
     public int WarmingTrayCount => WarmingTraySlots.Count(s => s is not null);
     public int ActiveCookingCount => (Fryer.IsCooking ? 1 : 0) + (Mixer.IsCooking ? 1 : 0);
 
     public bool IsTrayCapacityBlocked =>
-        WarmingTrayCount + ActiveCookingCount >= GameConstants.MaxWarmingTrayCapacity;
+        WarmingTrayCount + ActiveCookingCount >= TrayCapacity;
 
     public int? SelectedTraySlot { get; set; }
 

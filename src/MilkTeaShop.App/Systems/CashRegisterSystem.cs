@@ -65,9 +65,11 @@ public sealed class CashRegisterSystem
         var tip = CalculateTipVnd(baseTotal, customer.PatienceRatio);
         var earned = baseTotal + tip;
 
+        var levelBefore = session.ShopLevel;
         session.Money += earned;
         session.DayRevenue += earned;
         session.CustomersServed++;
+        session.TotalCustomersServed++;
         session.CustomerSlots[customer.SlotIndex] = null;
 
         session.FloatingTexts.Add(new FloatingTextState
@@ -78,6 +80,19 @@ public sealed class CashRegisterSystem
             Color = tip > 0 ? "#4D8B52" : "#7A523E"
         });
         pendingSounds.Add(SoundEvent.ServeSuccess);
+
+        if (session.ShopLevel > levelBefore)
+        {
+            session.FloatingTexts.Add(new FloatingTextState
+            {
+                Text = $"Lên Cấp {session.ShopLevel}! Mở rộng quán tại Shop",
+                X = GameConstants.LogicalWidth / 2.0,
+                Y = 98.0,
+                Color = "#D98E1F",
+                Duration = 2.0
+            });
+            pendingSounds.Add(SoundEvent.DayComplete);
+        }
     }
 
     public bool HandleInput(

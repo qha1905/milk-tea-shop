@@ -9,14 +9,15 @@ public sealed record UpgradeDefinition(
     string EffectDescription,
     IReadOnlyList<int> LevelPrices,
     string AccentColor,
-    string? UnlockMenuItemId = null)
+    string? UnlockMenuItemId = null,
+    IReadOnlyList<int>? RequiredShopLevels = null)
 {
     public int MaxLevel => LevelPrices.Count;
     public bool IsMenuUnlock => UnlockMenuItemId is not null;
 }
 
 /// <summary>
-/// Danh mục cố định 5 UpgradeItem trong Shop Phase.
+/// Danh mục 6 UpgradeItem trong Shop Phase (bao gồm Mở Rộng Quán khi lên cấp).
 /// </summary>
 public static class UpgradeCatalog
 {
@@ -25,6 +26,7 @@ public static class UpgradeCatalog
     public const string PatienceId = "patience";
     public const string UnlockMatchaId = "unlock_matcha_kem_cheese";
     public const string UnlockCheeseFriesId = "unlock_khoai_tay_lac_pho_mai";
+    public const string ShopExpansionId = "shop_expansion";
 
     public static IReadOnlyList<UpgradeDefinition> AllUpgrades { get; } =
     [
@@ -59,7 +61,14 @@ public static class UpgradeCatalog
             "Mở món 30.000đ trên Bếp Chiên (3.2s)",
             [100_000],
             "#F5B700",
-            MenuCatalog.SnackCheeseFriesId)
+            MenuCatalog.SnackCheeseFriesId),
+        new(
+            ShopExpansionId,
+            "Mở Rộng Quán",
+            "Thêm bàn (5→6), mở rộng Quầy ly & Khay",
+            [120_000, 220_000],
+            "#E07A5F",
+            RequiredShopLevels: [2, 3])
     ];
 
     private static readonly Dictionary<string, UpgradeDefinition> UpgradesById =
@@ -73,7 +82,12 @@ public static class UpgradeCatalog
     {
         [DrinkSpeedId] = new(s => s.DrinkSpeedUpgradeLevel, s => s.DrinkSpeedUpgradeLevel++),
         [SnackSpeedId] = new(s => s.SnackSpeedUpgradeLevel, s => s.SnackSpeedUpgradeLevel++),
-        [PatienceId] = new(s => s.PatienceUpgradeLevel, s => s.PatienceUpgradeLevel++)
+        [PatienceId] = new(s => s.PatienceUpgradeLevel, s => s.PatienceUpgradeLevel++),
+        [ShopExpansionId] = new(s => s.ShopExpansionLevel, s =>
+        {
+            s.ShopExpansionLevel++;
+            s.SyncExpansionCapacities();
+        })
     };
 
     public static UpgradeDefinition? FindUpgrade(string id) =>
@@ -95,6 +109,17 @@ public static class UpgradeCatalog
     {
         var level = GetCurrentLevel(session, upgrade);
         return level < upgrade.MaxLevel ? upgrade.LevelPrices[level] : null;
+    }
+
+    public static int? GetRequiredShopLevel(GameSessionState session, UpgradeDefinition upgrade)
+    {
+        if (upgrade.RequiredShopLevels is null)
+        {
+            return null;
+        }
+
+        var level = GetCurrentLevel(session, upgrade);
+        return level < upgrade.RequiredShopLevels.Count ? upgrade.RequiredShopLevels[level] : null;
     }
 
     public static void ApplyUpgrade(GameSessionState session, UpgradeDefinition upgrade)

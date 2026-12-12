@@ -145,9 +145,9 @@ public class NewShopExperienceTests
         var skipBox = Assert.Single(initialBatch.Hitboxes, h => h.Id == HitboxIds.SkipGuidedTutorialButton);
         Assert.InRange(skipBox.Y, 348, 360);
 
-        // Thời gian ngày được giữ nguyên 90s trong suốt hướng dẫn
+        // Thời gian ngày được giữ nguyên 180s (08:00) trong suốt hướng dẫn
         AdvanceSeconds(engine, 0.8);
-        Assert.Equal(90.0, engine.Session.TimeRemaining, precision: 2);
+        Assert.Equal(180.0, engine.Session.TimeRemaining, precision: 2);
         var guidedCustomer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(MenuCatalog.DrinkPearlMilkTeaId, guidedCustomer.Order.Items[0].MenuItemId);
         Assert.Equal(DrinkSize.Medium, guidedCustomer.Order.Items[0].DrinkSize);
@@ -217,7 +217,7 @@ public class NewShopExperienceTests
         Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Hoàn thành hướng dẫn!");
 
         AdvanceSeconds(engine, 1.0);
-        Assert.True(engine.Session.TimeRemaining < 89.5);
+        Assert.True(engine.Session.TimeRemaining < 179.5);
 
         // Lần chơi sau trên cùng storage không tự bật lại GuidedTutorial
         var secondEngine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
@@ -251,6 +251,7 @@ public class NewShopExperienceTests
         engine.Session.Money = 200_000;
         engine.Session.TimeRemaining = 0.05;
         AdvanceSeconds(engine, 0.05);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockCheeseFriesId));
         ClickHitbox(engine, HitboxIds.NextDayButton);
 
@@ -462,5 +463,157 @@ public class NewShopExperienceTests
         Assert.Equal(30_000, engine.Session.Money);
         Assert.Equal(1, engine.Session.CustomersServed);
         Assert.Contains(SoundEvent.ServeSuccess, engine.Render().SoundEvents);
+    }
+
+    [Fact]
+    public void LofiMusicPlayer_ListsTrendingTracks_AllowsSwitchingAndToggling_AndPersistsAcrossReload()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        var timeBefore = engine.Session.TimeRemaining;
+        ClickHitbox(engine, HitboxIds.HudMusicButton);
+        Assert.Equal(GameState.MusicPlayer, engine.State);
+
+        var musicBatch = engine.Render();
+        Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Máy Phát Nhạc Lo-fi Quán");
+        foreach (var track in LofiMusicCatalog.AllTracks)
+        {
+            Assert.Contains(musicBatch.Hitboxes, h => h.Id == HitboxIds.MusicTrack(track.Id));
+            Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == track.Title);
+        }
+
+        // Đồng hồ ngày đóng băng khi mở Máy Phát Nhạc
+        AdvanceSeconds(engine, 3.0);
+        Assert.Equal(timeBefore, engine.Session.TimeRemaining, precision: 5);
+
+        // Chọn bản "Sài Gòn Mưa Phùn" -> lưu vào save
+        ClickHitbox(engine, HitboxIds.MusicTrack(LofiMusicCatalog.SaigonRainId));
+        Assert.Equal(LofiMusicCatalog.SaigonRainId, engine.Session.ActiveMusicTrackId);
+        Assert.True(engine.Session.IsMusicPlaying);
+
+        // Bấm Tạm dừng nhạc nền -> chuyển sang false
+        ClickHitbox(engine, HitboxIds.MusicTogglePlayButton);
+        Assert.False(engine.Session.IsMusicPlaying);
+
+        // Đóng máy nhạc -> quay về Playing
+        ClickHitbox(engine, HitboxIds.CloseMusicPlayerButton);
+        Assert.Equal(GameState.Playing, engine.State);
+
+        // Tải lại từ storage -> khôi phục đúng bản nhạc & trạng thái phát
+        var reloaded = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(reloaded, HitboxIds.ContinueButton);
+        Assert.Equal(LofiMusicCatalog.SaigonRainId, reloaded.Session.ActiveMusicTrackId);
+        Assert.False(reloaded.Session.IsMusicPlaying);
+    }
+
+    [Fact]
+    public void DayNightWindowAndClosingFlow_AnimatesSunriseToNight_AndRequiresCloseShopThenOpenNextDay()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        // 08:00 sáng: bầu trời bình minh & mặt trời mọc
+        Assert.Equal("08:00", DayTimeClock.FormatClock(engine.Session.TimeRemaining));
+        var morningBatch = engine.Render();
+        var morningSky = Assert.Single(morningBatch.Commands, c => c.Kind == RenderCommandKind.GradientRect && c.X == 294 && c.Y == 72);
+        Assert.Contains(morningBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "08:00");
+
+        // 14:30 chiều: màu trời sáng xanh khác với bình minh
+        engine.Session.TimeRemaining = 90.0;
+        var noonBatch = engine.Render();
+        var noonSky = Assert.Single(noonBatch.Commands, c => c.Kind == RenderCommandKind.GradientRect && c.X == 294 && c.Y == 72);
+        Assert.NotEqual(morningSky.Fill, noonSky.Fill);
+        Assert.Contains(noonBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "14:30");
+
+        // 21:00 tối: trời đêm tối có sao/trăng, hiện nút Đóng quán, bấm Đóng quán -> Shop -> Mở quán Ngày 2 (08:00)
+        engine.Session.TimeRemaining = 0.05;
+        AdvanceSeconds(engine, 0.1);
+        Assert.Equal(GameState.Playing, engine.State);
+        Assert.True(engine.Session.IsClosingTime);
+
+        var nightBatch = engine.Render();
+        var nightSky = Assert.Single(nightBatch.Commands, c => c.Kind == RenderCommandKind.GradientRect && c.X == 294 && c.Y == 72);
+        Assert.Equal("#101733", nightSky.Fill);
+        Assert.Contains(nightBatch.Hitboxes, h => h.Id == HitboxIds.CloseShopButton);
+
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
+        Assert.Equal(GameState.Shop, engine.State);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Mở quán Ngày 2 (08:00)");
+
+        ClickHitbox(engine, HitboxIds.NextDayButton);
+        Assert.Equal(GameState.Playing, engine.State);
+        Assert.Equal(2, engine.Session.Day);
+        Assert.Equal("08:00", DayTimeClock.FormatClock(engine.Session.TimeRemaining));
+    }
+
+    [Fact]
+    public void ShopExpansion_LockedAtLevel1_UnlocksOnLevelUp_ExpandsTablesCounterTrayAndPersists()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        // Ngày 1 (Cấp 1): 4 bàn, 2 Quầy ly, 3 Khay giữ nóng; thử mua Mở Rộng Quán trong Shop bị khóa
+        Assert.Equal(1, engine.Session.ShopLevel);
+        Assert.Equal(4, engine.Session.ActiveCustomerSlotCount);
+        Assert.Equal(2, engine.Session.DrinkCounterCapacity);
+        Assert.Equal(3, engine.Session.WarmingTrayCapacity);
+
+        engine.Session.Money = 500_000;
+        engine.Session.TimeRemaining = 0.05;
+        AdvanceSeconds(engine, 0.1);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.ShopExpansionId));
+        Assert.Equal(0, engine.Session.ShopExpansionLevel);
+        Assert.Equal(500_000, engine.Session.Money);
+
+        // Sang Ngày 2 -> Lên Cấp 2 -> Mở Rộng Quán Cấp 1 (120.000đ) -> 5 bàn, 3 Quầy ly, 4 Khay nóng
+        ClickHitbox(engine, HitboxIds.NextDayButton);
+        Assert.Equal(2, engine.Session.ShopLevel);
+        engine.Session.TimeRemaining = 0.05;
+        AdvanceSeconds(engine, 0.1);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
+
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.ShopExpansionId));
+        Assert.Equal(1, engine.Session.ShopExpansionLevel);
+        Assert.Equal(380_000, engine.Session.Money);
+        Assert.Equal(5, engine.Session.ActiveCustomerSlotCount);
+        Assert.Equal(3, engine.Session.DrinkCounterCapacity);
+        Assert.Equal(4, engine.Session.WarmingTrayCapacity);
+
+        // Thử mua tiếp Cấp 2 khi mới Cấp 2 -> bị chặn (yêu cầu Cấp 3)
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.ShopExpansionId));
+        Assert.Equal(1, engine.Session.ShopExpansionLevel);
+
+        // Mở quán Ngày 3 -> Cấp 3 -> kiểm tra Bàn 5 hiển thị, sau đó mua Mở Rộng Quán Cấp 2 (220.000đ) -> 6 bàn, 4 Quầy ly
+        ClickHitbox(engine, HitboxIds.NextDayButton);
+        Assert.Equal(3, engine.Session.ShopLevel);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bàn 5");
+
+        engine.Session.TimeRemaining = 0.05;
+        AdvanceSeconds(engine, 0.1);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.ShopExpansionId));
+        Assert.Equal(2, engine.Session.ShopExpansionLevel);
+        Assert.Equal(160_000, engine.Session.Money);
+        Assert.Equal(6, engine.Session.ActiveCustomerSlotCount);
+        Assert.Equal(4, engine.Session.DrinkCounterCapacity);
+
+        ClickHitbox(engine, HitboxIds.NextDayButton);
+        var expandedBatch = engine.Render();
+        Assert.Contains(expandedBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bàn 6");
+        Assert.Contains(expandedBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "★ QUÁN MỞ RỘNG ★");
+
+        // Tải lại từ storage -> giữ nguyên ShopExpansionLevel = 2 (6 bàn)
+        var reloaded = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(reloaded, HitboxIds.ContinueButton);
+        Assert.Equal(2, reloaded.Session.ShopExpansionLevel);
+        Assert.Equal(6, reloaded.Session.ActiveCustomerSlotCount);
     }
 }

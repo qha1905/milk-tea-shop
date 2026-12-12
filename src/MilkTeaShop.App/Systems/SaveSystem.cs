@@ -19,8 +19,12 @@ public sealed class SaveSystem
             DrinkSpeedUpgradeLevel = session.DrinkSpeedUpgradeLevel,
             SnackSpeedUpgradeLevel = session.SnackSpeedUpgradeLevel,
             PatienceUpgradeLevel = session.PatienceUpgradeLevel,
+            ShopExpansionLevel = session.ShopExpansionLevel,
+            TotalCustomersServed = session.TotalCustomersServed,
             UnlockedMenuItemIds = session.UnlockedMenuItemIds.OrderBy(id => id, StringComparer.Ordinal).ToList(),
-            IsMuted = session.IsMuted
+            IsMuted = session.IsMuted,
+            ActiveMusicTrackId = session.ActiveMusicTrackId,
+            IsMusicPlaying = session.IsMusicPlaying
         };
 
     public void Save(IStorageAdapter storage, GameSessionState session)
@@ -50,6 +54,17 @@ public sealed class SaveSystem
         }
 
         SaveData(storage, existing with { IsMuted = isMuted });
+    }
+
+    public void UpdateMusicSettings(IStorageAdapter storage, string trackId, bool isPlaying)
+    {
+        var existing = Load(storage);
+        if (existing is null)
+        {
+            return;
+        }
+
+        SaveData(storage, existing with { ActiveMusicTrackId = trackId, IsMusicPlaying = isPlaying });
     }
 
     public void Clear(IStorageAdapter storage) =>
@@ -101,7 +116,13 @@ public sealed class SaveSystem
         session.DrinkSpeedUpgradeLevel = data.DrinkSpeedUpgradeLevel;
         session.SnackSpeedUpgradeLevel = data.SnackSpeedUpgradeLevel;
         session.PatienceUpgradeLevel = data.PatienceUpgradeLevel;
+        session.ShopExpansionLevel = data.ShopExpansionLevel;
+        session.TotalCustomersServed = data.TotalCustomersServed;
         session.IsMuted = data.IsMuted;
+        session.ActiveMusicTrackId = LofiMusicCatalog.ContainsTrack(data.ActiveMusicTrackId)
+            ? data.ActiveMusicTrackId!
+            : LofiMusicCatalog.DefaultTrackId;
+        session.IsMusicPlaying = data.IsMusicPlaying;
 
         session.UnlockedMenuItemIds.Clear();
         session.UnlockedMenuItemIds.UnionWith(MenuCatalog.GetDefaultUnlockedIds());
@@ -124,7 +145,7 @@ public sealed class SaveSystem
             return false;
         }
 
-        if (data.Day < GameConstants.InitialDay || data.Money < 0)
+        if (data.Day < GameConstants.InitialDay || data.Money < 0 || data.TotalCustomersServed < 0)
         {
             return false;
         }
@@ -136,7 +157,8 @@ public sealed class SaveSystem
 
         if (!IsValidUpgradeLevel(UpgradeCatalog.DrinkSpeedId, data.DrinkSpeedUpgradeLevel)
             || !IsValidUpgradeLevel(UpgradeCatalog.SnackSpeedId, data.SnackSpeedUpgradeLevel)
-            || !IsValidUpgradeLevel(UpgradeCatalog.PatienceId, data.PatienceUpgradeLevel))
+            || !IsValidUpgradeLevel(UpgradeCatalog.PatienceId, data.PatienceUpgradeLevel)
+            || !IsValidUpgradeLevel(UpgradeCatalog.ShopExpansionId, data.ShopExpansionLevel))
         {
             return false;
         }

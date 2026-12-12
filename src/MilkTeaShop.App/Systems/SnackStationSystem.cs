@@ -12,6 +12,7 @@ public sealed class SnackStationSystem
 
     public void Update(GameSessionState session, double deltaTime, List<SoundEvent> pendingSounds)
     {
+        session.SyncExpansionCapacities();
         var station = session.SnackStation;
         UpdateDevice(station, station.Fryer, deltaTime, pendingSounds);
         UpdateDevice(station, station.Mixer, deltaTime, pendingSounds);
@@ -30,6 +31,7 @@ public sealed class SnackStationSystem
             return false;
         }
 
+        session.SyncExpansionCapacities();
         var station = session.SnackStation;
         var device = station.GetDevice(recipe.Device);
         if (device.IsCooking || station.IsTrayCapacityBlocked)
@@ -70,7 +72,8 @@ public sealed class SnackStationSystem
         SnackDeviceState device,
         List<SoundEvent> pendingSounds)
     {
-        for (var i = 0; i < station.WarmingTraySlots.Length; i++)
+        var limit = Math.Min(station.TrayCapacity, station.WarmingTraySlots.Length);
+        for (var i = 0; i < limit; i++)
         {
             if (station.WarmingTraySlots[i] is null)
             {

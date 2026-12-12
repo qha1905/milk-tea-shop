@@ -13,11 +13,13 @@ public sealed partial class CanvasRenderer
     private static readonly Hitbox NewGameWithContinueHitbox = new(HitboxIds.NewGameButton, 655, 444, 280, 64);
     private static readonly Hitbox NewGameHitbox = new(HitboxIds.NewGameButton, 500, 444, 280, 64);
     private static readonly Hitbox MenuTutorialHitbox = new(HitboxIds.MenuTutorialButton, 500, 524, 280, 50);
-    private static readonly Hitbox NextDayHitbox = new(HitboxIds.NextDayButton, 898, 620, 350, 64);
-    private static readonly Hitbox HudTutorialHitbox = new(HitboxIds.HudTutorialButton, 696, 12, 134, 40);
-    private static readonly Hitbox RecipeBookHitbox = new(HitboxIds.RecipeBookButton, 840, 12, 136, 40);
-    private static readonly Hitbox MuteHitbox = new(HitboxIds.MuteButton, 986, 12, 132, 40);
-    private static readonly Hitbox PauseHitbox = new(HitboxIds.PauseButton, 1128, 12, 128, 40);
+    private static readonly Hitbox NextDayHitbox = new(HitboxIds.NextDayButton, 878, 620, 370, 64);
+    private static readonly Hitbox HudMusicHitbox = new(HitboxIds.HudMusicButton, 616, 12, 122, 40);
+    private static readonly Hitbox HudTutorialHitbox = new(HitboxIds.HudTutorialButton, 746, 12, 124, 40);
+    private static readonly Hitbox RecipeBookHitbox = new(HitboxIds.RecipeBookButton, 878, 12, 124, 40);
+    private static readonly Hitbox MuteHitbox = new(HitboxIds.MuteButton, 1010, 12, 122, 40);
+    private static readonly Hitbox PauseHitbox = new(HitboxIds.PauseButton, 1140, 12, 122, 40);
+    private static readonly Hitbox CloseShopHitbox = new(HitboxIds.CloseShopButton, 982, 352, 266, 30);
     private static readonly Hitbox ResumeHitbox = new(HitboxIds.ResumeButton, 490, 330, 300, 56);
     private static readonly Hitbox BackToMenuHitbox = new(HitboxIds.BackToMenuButton, 490, 404, 300, 56);
     private static readonly Hitbox CloseRecipeBookHitbox = new(HitboxIds.CloseRecipeBookButton, 520, 594, 240, 48);
@@ -44,6 +46,9 @@ public sealed partial class CanvasRenderer
     public IReadOnlyList<Hitbox> GetTutorialHitboxes() =>
         CollectHitboxes(EmptySession, false, RenderTutorialOverlay);
 
+    public IReadOnlyList<Hitbox> GetMusicPlayerHitboxes() =>
+        CollectHitboxes(EmptySession, false, RenderMusicPlayerOverlay);
+
     public IReadOnlyList<Hitbox> GetCashRegisterHitboxes() =>
         CollectHitboxes(EmptySession, false, RenderCashRegisterOverlay);
 
@@ -69,7 +74,8 @@ public sealed partial class CanvasRenderer
         IReadOnlyList<SoundEvent> soundEvents,
         bool hasValidSave = false,
         bool tutorialFromMenu = false,
-        bool isFirstTimeTutorial = false)
+        bool isFirstTimeTutorial = false,
+        bool musicFromShop = false)
     {
         var commands = new List<RenderCommand>();
         var hitboxes = new List<Hitbox>();
@@ -90,6 +96,17 @@ public sealed partial class CanvasRenderer
                     RenderPlaying(new RenderContext(commands, null, session, InputState.Empty));
                 }
                 RenderTutorialOverlay(context);
+                break;
+            case GameState.MusicPlayer:
+                if (musicFromShop)
+                {
+                    RenderShop(new RenderContext(commands, null, session, InputState.Empty));
+                }
+                else
+                {
+                    RenderPlaying(new RenderContext(commands, null, session, InputState.Empty));
+                }
+                RenderMusicPlayerOverlay(context);
                 break;
             case GameState.Playing:
                 RenderPlaying(context);

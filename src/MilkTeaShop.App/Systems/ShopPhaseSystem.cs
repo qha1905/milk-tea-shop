@@ -50,7 +50,10 @@ public sealed class ShopPhaseSystem
         }
 
         var nextPrice = UpgradeCatalog.GetNextPrice(session, upgrade);
-        if (nextPrice is null || session.Money < nextPrice.Value)
+        var requiredLevel = UpgradeCatalog.GetRequiredShopLevel(session, upgrade);
+        if (nextPrice is null
+            || session.Money < nextPrice.Value
+            || (requiredLevel is not null && session.ShopLevel < requiredLevel.Value))
         {
             return false;
         }

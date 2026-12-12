@@ -180,7 +180,7 @@ public class SaveSystemAndGameOverTests
         Assert.Contains(MenuCatalog.DrinkMatchaCheeseId, engine.Session.UnlockedMenuItemIds);
         Assert.DoesNotContain(MenuCatalog.SnackCheeseFriesId, engine.Session.UnlockedMenuItemIds);
         Assert.True(engine.Session.IsMuted);
-        Assert.InRange(engine.Session.TimeRemaining, 89.95, 90.0);
+        Assert.InRange(engine.Session.TimeRemaining, 179.95, 180.0);
     }
 
     [Fact]
@@ -197,6 +197,7 @@ public class SaveSystemAndGameOverTests
         engine.Session.Reputation = 3;
         engine.Session.TimeRemaining = 0.05;
         engine.Update(0.05, InputState.Empty);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
         Assert.Equal(GameState.Shop, engine.State);
 
         // Mua 3 nâng cấp + mở khóa Matcha Kem Cheese + bật Mute
@@ -261,6 +262,7 @@ public class SaveSystemAndGameOverTests
         engine.Session.Reputation = 3;
         engine.Session.TimeRemaining = 0.05;
         engine.Update(0.05, InputState.Empty);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
         Assert.Equal(GameState.Shop, engine.State);
 
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId)); // -60k => 240k
@@ -298,7 +300,7 @@ public class SaveSystemAndGameOverTests
         Assert.Equal(0, engine.Session.CustomersServed);
         Assert.Equal(0, engine.Session.DrinkStation.DrinkCounterCount);
         Assert.All(engine.Session.CustomerSlots, slot => Assert.Null(slot));
-        Assert.InRange(engine.Session.TimeRemaining, 89.95, 90.0);
+        Assert.InRange(engine.Session.TimeRemaining, 179.95, 180.0);
         Assert.Contains(SoundEvent.Click, engine.Render().SoundEvents);
 
         // Thua lại một lần nữa để kiểm tra nút Chơi lại từ đầu
@@ -323,7 +325,7 @@ public class SaveSystemAndGameOverTests
         Assert.Equal(0, engine.Session.SnackSpeedUpgradeLevel);
         Assert.Equal(0, engine.Session.PatienceUpgradeLevel);
         Assert.Equal(4, engine.Session.UnlockedMenuItemIds.Count);
-        Assert.InRange(engine.Session.TimeRemaining, 89.95, 90.0);
+        Assert.InRange(engine.Session.TimeRemaining, 179.95, 180.0);
         Assert.Contains(SoundEvent.Click, engine.Render().SoundEvents);
 
         // Khởi tạo engine mới cùng storage -> không còn nút Tiếp tục
@@ -364,6 +366,12 @@ public class SaveSystemAndGameOverTests
         ClickHitbox(engine, HitboxIds.SkipGuidedTutorialButton);
         AssertBatchValid(engine.Render());
 
+        // Mở Máy Nhạc Lo-fi và kiểm tra toàn bộ hitbox hợp lệ
+        ClickHitbox(engine, HitboxIds.HudMusicButton);
+        Assert.Equal(GameState.MusicPlayer, engine.State);
+        AssertBatchValid(engine.Render());
+        ClickHitbox(engine, HitboxIds.CloseMusicPlayerButton);
+
         ClickHitbox(engine, HitboxIds.PauseButton);
         AssertBatchValid(engine.Render());
         ClickHitbox(engine, HitboxIds.BackToMenuButton);
@@ -392,6 +400,8 @@ public class SaveSystemAndGameOverTests
 
         engine.Session.TimeRemaining = 0.05;
         engine.Update(0.05, InputState.Empty);
+        AssertBatchValid(engine.Render());
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
         Assert.Equal(GameState.Shop, engine.State);
         AssertBatchValid(engine.Render());
 

@@ -19,6 +19,7 @@ public sealed class GameEngine
     private readonly List<SoundEvent> _pendingSounds = new();
     private InputState _lastInput = InputState.Empty;
     private GameState _tutorialReturnState = GameState.Playing;
+    private GameState _musicReturnState = GameState.Playing;
 
     public GameEngine(IRandomSource random, IStorageAdapter storage)
     {
@@ -58,6 +59,13 @@ public sealed class GameEngine
         {
             Session.TutorialVideo.Advance(clampedDelta);
             HandleTutorialInput(input);
+            return;
+        }
+
+        if (State == GameState.MusicPlayer)
+        {
+            Session.ElapsedVisualTime += clampedDelta;
+            HandleMusicPlayerInput(input);
             return;
         }
 
@@ -101,11 +109,6 @@ public sealed class GameEngine
             if (Session.Reputation <= 0 && !Session.GuidedTutorial.IsActive)
             {
                 TransitionToGameOver();
-                return;
-            }
-            if (Session.TimeRemaining <= 0)
-            {
-                TransitionToShop();
             }
             return;
         }
@@ -124,8 +127,9 @@ public sealed class GameEngine
 
         if (State == GameState.Shop)
         {
+            Session.ElapsedVisualTime += clampedDelta;
             var hitboxes = _renderer.GetShopHitboxes();
-            if (TryHandleMuteToggle(input, hitboxes))
+            if (TryHandleShopUtilityButtons(input, hitboxes))
             {
                 return;
             }
@@ -169,6 +173,12 @@ public sealed class GameEngine
                 continue;
             }
 
+            if (hitbox.Id == HitboxIds.CloseShopButton && Session.IsClosingTime)
+            {
+                TransitionToShop();
+                return true;
+            }
+
             if (hitbox.Id == HitboxIds.PauseButton)
             {
                 EnterServingOverlay(GameState.Paused);
@@ -178,6 +188,13 @@ public sealed class GameEngine
             if (hitbox.Id == HitboxIds.RecipeBookButton)
             {
                 EnterServingOverlay(GameState.RecipeBook);
+                return true;
+            }
+
+            if (hitbox.Id == HitboxIds.HudMusicButton)
+            {
+                _musicReturnState = GameState.Playing;
+                EnterServingOverlay(GameState.MusicPlayer);
                 return true;
             }
 
@@ -206,6 +223,47 @@ public sealed class GameEngine
         }
 
         return false;
+    }
+
+    private void HandleMusicPlayerInput(InputState input)
+    {
+        if (!input.JustPressed)
+        {
+            return;
+        }
+
+        foreach (var hitbox in _renderer.GetMusicPlayerHitboxes())
+        {
+            if (!hitbox.Contains(input.PointerX, input.PointerY))
+            {
+                continue;
+            }
+
+            if (hitbox.Id == HitboxIds.CloseMusicPlayerButton)
+            {
+                State = _musicReturnState;
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.MusicTogglePlayButton)
+            {
+                Session.IsMusicPlaying = !Session.IsMusicPlaying;
+                _saveSystem.UpdateMusicSettings(_storage, Session.ActiveMusicTrackId, Session.IsMusicPlaying);
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (HitboxIds.TryParseSuffix(hitbox.Id, HitboxIds.MusicTrackPrefix, out var trackId)
+                && LofiMusicCatalog.ContainsTrack(trackId))
+            {
+                Session.ActiveMusicTrackId = trackId;
+                Session.IsMusicPlaying = true;
+                _saveSystem.UpdateMusicSettings(_storage, Session.ActiveMusicTrackId, Session.IsMusicPlaying);
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+        }
     }
 
     private void HandleTutorialInput(InputState input)
@@ -260,7 +318,7 @@ public sealed class GameEngine
         _pendingSounds.Add(SoundEvent.Click);
     }
 
-    private bool TryHandleMuteToggle(InputState input, IReadOnlyList<Hitbox> hitboxes)
+    private bool TryHandleShopUtilityButtons(InputState input, IReadOnlyList<Hitbox> hitboxes)
     {
         if (!input.JustPressed)
         {
@@ -269,9 +327,22 @@ public sealed class GameEngine
 
         foreach (var hitbox in hitboxes)
         {
-            if (hitbox.Id == HitboxIds.MuteButton && hitbox.Contains(input.PointerX, input.PointerY))
+            if (!hitbox.Contains(input.PointerX, input.PointerY))
+            {
+                continue;
+            }
+
+            if (hitbox.Id == HitboxIds.MuteButton)
             {
                 ToggleMute();
+                return true;
+            }
+
+            if (hitbox.Id == HitboxIds.HudMusicButton)
+            {
+                _musicReturnState = GameState.Shop;
+                State = GameState.MusicPlayer;
+                _pendingSounds.Add(SoundEvent.Click);
                 return true;
             }
         }
@@ -469,7 +540,8 @@ public sealed class GameEngine
             sounds,
             HasValidSave,
             tutorialFromMenu: _tutorialReturnState == GameState.Menu,
-            isFirstTimeTutorial: !HasSeenTutorial && _tutorialReturnState == GameState.Playing);
+            isFirstTimeTutorial: !HasSeenTutorial && _tutorialReturnState == GameState.Playing,
+            musicFromShop: _musicReturnState == GameState.Shop);
     }
 
     private static double ClampDeltaTime(double deltaTime) =>

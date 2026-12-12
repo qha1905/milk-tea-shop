@@ -75,7 +75,7 @@ public class GameEngineTests
         Assert.True(engine.Session.GuidedTutorial.IsActive);
         Assert.False(engine.HasSeenTutorial);
         Assert.Equal(1, engine.Session.Day);
-        Assert.Equal(90.0, engine.Session.TimeRemaining, precision: 2);
+        Assert.Equal(180.0, engine.Session.TimeRemaining, precision: 2);
         Assert.Equal(0, engine.Session.Money);
         Assert.Equal(5, engine.Session.Reputation);
         Assert.Equal(5, engine.Session.MaxReputation);
@@ -84,7 +84,8 @@ public class GameEngineTests
         Assert.Contains(SoundEvent.Click, playingBatch.SoundEvents);
         Assert.Contains(playingBatch.Hitboxes, h => h.Id == HitboxIds.SkipGuidedTutorialButton);
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Ngày 1");
-        Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "90s");
+        Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cấp 1");
+        Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "08:00");
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "0đ");
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "5/5");
         Assert.Equal(5, playingBatch.Commands.Count(c => c.Kind == RenderCommandKind.Heart));
@@ -105,7 +106,7 @@ public class GameEngineTests
         }
 
         Assert.Equal(GameState.Menu, engine.State);
-        Assert.Equal(90.0, engine.Session.TimeRemaining, precision: 2);
+        Assert.Equal(180.0, engine.Session.TimeRemaining, precision: 2);
     }
 
     [Fact]
@@ -116,21 +117,25 @@ public class GameEngineTests
         engine.Update(0.016, new InputState(newGameBox.X + 10, newGameBox.Y + 10, true, true, false));
         SkipGuidedTutorialIfActive(engine);
 
-        // 15 frames * 0.1s = 1.5s trôi qua -> 88.5s còn lại (HUD hiển thị 89s)
+        // 15 frames * 0.1s = 1.5s trôi qua -> 178.5s còn lại
         for (var i = 0; i < 15; i++)
         {
             engine.Update(0.1, InputState.Empty);
         }
 
-        Assert.Equal(88.5, engine.Session.TimeRemaining, precision: 2);
+        Assert.Equal(178.5, engine.Session.TimeRemaining, precision: 2);
         var midBatch = engine.Render();
-        Assert.Contains(midBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "89s");
+        Assert.Contains(midBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == DayTimeClock.FormatClock(178.5));
 
         // Tab switch deltaTime lớn (5.0s) phải bị kẹp tối đa 0.1s
         engine.Update(5.0, InputState.Empty);
-        Assert.Equal(88.4, engine.Session.TimeRemaining, precision: 2);
+        Assert.Equal(178.4, engine.Session.TimeRemaining, precision: 2);
 
-        // Chạy vượt quá thời gian còn lại cuối ca (tránh AFK 67.5s kích hoạt GameOver do hết Patience) -> kẹp ở 0s
+        // Giữa ngày (còn 90s / 180s) -> 14:30
+        engine.Session.TimeRemaining = 90.0;
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "14:30");
+
+        // Chạy hết thời gian cuối ngày -> kẹp ở 0s (21:00) và hiển thị nút Đóng quán
         engine.Session.TimeRemaining = 0.5;
         for (var i = 0; i < 10; i++)
         {
@@ -139,6 +144,7 @@ public class GameEngineTests
 
         Assert.Equal(0.0, engine.Session.TimeRemaining, precision: 2);
         var endBatch = engine.Render();
-        Assert.Contains(endBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "0s");
+        Assert.Contains(endBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "21:00");
+        Assert.Contains(endBatch.Hitboxes, h => h.Id == HitboxIds.CloseShopButton);
     }
 }

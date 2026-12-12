@@ -34,7 +34,7 @@ public sealed class DrinkStationSystem
             return;
         }
 
-        PlaceFinishedDrinkOnCounter(station, pendingSounds);
+        PlaceFinishedDrinkOnCounter(station, session.DrinkCounterCapacity, pendingSounds);
     }
 
     public void SelectIngredient(GameSessionState session, string ingredientId, List<SoundEvent> pendingSounds)
@@ -77,7 +77,7 @@ public sealed class DrinkStationSystem
     public void TryStartBrew(GameSessionState session, List<SoundEvent> pendingSounds)
     {
         var station = session.DrinkStation;
-        if (station.IsBrewing || station.DrinkCounterCount >= GameConstants.MaxDrinkCounterCapacity)
+        if (station.IsBrewing || station.DrinkCounterCount >= session.DrinkCounterCapacity)
         {
             return;
         }
@@ -105,9 +105,10 @@ public sealed class DrinkStationSystem
         pendingSounds.Add(SoundEvent.Click);
     }
 
-    private static void PlaceFinishedDrinkOnCounter(DrinkStationState station, List<SoundEvent> pendingSounds)
+    private static void PlaceFinishedDrinkOnCounter(DrinkStationState station, int counterCapacity, List<SoundEvent> pendingSounds)
     {
-        for (var i = 0; i < station.DrinkCounterSlots.Length; i++)
+        var limit = Math.Min(counterCapacity, station.DrinkCounterSlots.Length);
+        for (var i = 0; i < limit; i++)
         {
             if (station.DrinkCounterSlots[i] is null)
             {

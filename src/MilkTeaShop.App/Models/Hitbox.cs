@@ -12,14 +12,18 @@ public static class HitboxIds
     public const string BrewDrinkButton = "drink_brew";
     public const string TrashButton = "trash_bin";
     public const string NextDayButton = "shop_next_day";
+    public const string HudMusicButton = "hud_music";
     public const string HudTutorialButton = "hud_tutorial";
     public const string RecipeBookButton = "hud_recipe_book";
     public const string MuteButton = "hud_mute";
     public const string PauseButton = "hud_pause";
+    public const string CloseShopButton = "serving_close_shop";
     public const string ResumeButton = "pause_resume";
     public const string BackToMenuButton = "pause_menu";
     public const string CloseRecipeBookButton = "recipe_book_close";
     public const string CloseTutorialButton = "tutorial_close";
+    public const string CloseMusicPlayerButton = "music_close";
+    public const string MusicTogglePlayButton = "music_toggle_play";
     public const string TutorialPlayPauseButton = "tutorial_play_pause";
     public const string TutorialReplayButton = "tutorial_replay";
     public const string SkipGuidedTutorialButton = "guided_tutorial_skip";
@@ -37,6 +41,7 @@ public static class HitboxIds
     public const string UpgradeButtonPrefix = "shop_upgrade_";
     public const string TutorialScenarioPrefix = "tutorial_scenario_";
     public const string CashBillPrefix = "cash_bill_";
+    public const string MusicTrackPrefix = "music_track_";
 
     public static string CustomerSlot(int slotIndex) => $"{CustomerSlotPrefix}{slotIndex}";
     public static string Ingredient(string ingredientId) => $"{IngredientPrefix}{ingredientId}";
@@ -47,6 +52,7 @@ public static class HitboxIds
     public static string UpgradeButton(string upgradeId) => $"{UpgradeButtonPrefix}{upgradeId}";
     public static string TutorialScenario(int index) => $"{TutorialScenarioPrefix}{index}";
     public static string CashBill(int denomination) => $"{CashBillPrefix}{denomination}";
+    public static string MusicTrack(string trackId) => $"{MusicTrackPrefix}{trackId}";
 
     /// <summary>
     /// Phân tích chỉ số nguyên ở cuối mã hitbox theo tiền tố cho trước.

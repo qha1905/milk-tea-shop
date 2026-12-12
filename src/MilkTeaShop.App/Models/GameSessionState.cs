@@ -16,10 +16,23 @@ public sealed class GameSessionState
     public int DrinkSpeedUpgradeLevel { get; set; }
     public int SnackSpeedUpgradeLevel { get; set; }
     public int PatienceUpgradeLevel { get; set; }
+    public int ShopExpansionLevel { get; set; }
     public int CustomersServed { get; set; }
+    public int TotalCustomersServed { get; set; }
     public int CustomersLost { get; set; }
     public int DayRevenue { get; set; }
     public bool IsMuted { get; set; }
+    public string ActiveMusicTrackId { get; set; } = LofiMusicCatalog.DefaultTrackId;
+    public bool IsMusicPlaying { get; set; } = true;
+
+    public int ShopLevel => Math.Max(Day, 1 + TotalCustomersServed / 3);
+    public int ActiveCustomerSlotCount =>
+        Math.Clamp(GameConstants.BaseCustomerSlots + ShopExpansionLevel, GameConstants.BaseCustomerSlots, GameConstants.MaxCustomerSlots);
+    public int DrinkCounterCapacity =>
+        Math.Clamp(GameConstants.BaseDrinkCounterCapacity + ShopExpansionLevel, GameConstants.BaseDrinkCounterCapacity, GameConstants.MaxDrinkCounterCapacity);
+    public int WarmingTrayCapacity =>
+        Math.Clamp(GameConstants.BaseWarmingTrayCapacity + ShopExpansionLevel, GameConstants.BaseWarmingTrayCapacity, GameConstants.MaxWarmingTrayCapacity);
+    public bool IsClosingTime => TimeRemaining <= 0;
 
     public HashSet<string> UnlockedMenuItemIds { get; } =
         new(MenuCatalog.GetDefaultUnlockedIds(), StringComparer.Ordinal);
@@ -49,6 +62,11 @@ public sealed class GameSessionState
             .OrderBy(c => c.OrderSequence)
             .ToList();
 
+    public void SyncExpansionCapacities()
+    {
+        SnackStation.TrayCapacity = WarmingTrayCapacity;
+    }
+
     public void ResetNewRun()
     {
         Day = GameConstants.InitialDay;
@@ -58,6 +76,8 @@ public sealed class GameSessionState
         DrinkSpeedUpgradeLevel = 0;
         SnackSpeedUpgradeLevel = 0;
         PatienceUpgradeLevel = 0;
+        ShopExpansionLevel = 0;
+        TotalCustomersServed = 0;
 
         UnlockedMenuItemIds.Clear();
         UnlockedMenuItemIds.UnionWith(MenuCatalog.GetDefaultUnlockedIds());
@@ -106,6 +126,7 @@ public sealed class GameSessionState
         ElapsedVisualTime = 0;
         DrinkStation.Reset();
         SnackStation.Reset();
+        SyncExpansionCapacities();
         ServingInteraction.Reset();
         CashRegister.Reset();
         GuidedTutorial.ResetInactive();

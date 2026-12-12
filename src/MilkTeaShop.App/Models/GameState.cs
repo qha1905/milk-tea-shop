@@ -11,6 +11,7 @@ public enum GameState
     CashRegister,
     Paused,
     RecipeBook,
+    MusicPlayer,
     Shop,
     GameOver
 }

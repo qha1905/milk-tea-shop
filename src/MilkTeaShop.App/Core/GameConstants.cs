@@ -10,18 +10,21 @@ public static class GameConstants
     public const double MaxDeltaTimeSeconds = 0.1;
 
     public const int InitialDay = 1;
-    public const double ServingDurationSeconds = 90.0;
+    public const double ServingDurationSeconds = 180.0;
     public const int MaxReputation = 5;
 
-    public const int MaxCustomerSlots = 4;
+    public const int BaseCustomerSlots = 4;
+    public const int MaxCustomerSlots = 6;
     public const double FirstCustomerSpawnDelaySeconds = 1.5;
     public const double CustomerEnterDurationSeconds = 0.4;
     public const double CustomerCounterOrderDurationSeconds = 0.55;
     public const double CustomerWalkToTableDurationSeconds = 0.60;
 
     public const double DrinkBrewDurationSeconds = 2.2;
-    public const int MaxDrinkCounterCapacity = 2;
-    public const int MaxWarmingTrayCapacity = 3;
+    public const int BaseDrinkCounterCapacity = 2;
+    public const int MaxDrinkCounterCapacity = 4;
+    public const int BaseWarmingTrayCapacity = 3;
+    public const int MaxWarmingTrayCapacity = 4;
     public const double FriedFishBallsDurationSeconds = 3.0;
     public const double MixedRicePaperDurationSeconds = 2.5;
     public const double CheeseFriesDurationSeconds = 3.2;

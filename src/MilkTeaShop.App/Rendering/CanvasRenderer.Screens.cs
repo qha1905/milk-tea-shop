@@ -259,17 +259,18 @@ public sealed partial class CanvasRenderer
 
         if (ctx.ShouldDraw)
         {
-            ctx.Draw(RenderCommand.DrawRoundRect(32, 620, 840, 64, 16, "#FFFDF9", "#DEC3A8", 2));
+            var session = ctx.Session;
+            ctx.Draw(RenderCommand.DrawRoundRect(32, 620, 824, 64, 16, "#FFFDF9", "#DEC3A8", 2));
             ctx.Draw(RenderCommand.DrawText(
-                $"Thực đơn đang mở: {ctx.Session.UnlockedMenuItemIds.Count}/{MenuCatalog.AllMenuItems.Count} món • Sẵn sàng nâng cấp cho ngày mới",
-                60, 652,
-                UiFont("600 16px"),
+                $"Cấp quán: Cấp {session.ShopLevel} • Bàn: {session.ActiveCustomerSlotCount}/6 • Thực đơn: {session.UnlockedMenuItemIds.Count}/{MenuCatalog.AllMenuItems.Count} món",
+                56, 652,
+                UiFont("600 15.5px"),
                 "#5C3D2E",
                 "left",
                 "middle"));
         }
 
-        RenderPushButton(ctx, NextDayHitbox, "Bắt đầu ngày tiếp theo", NextDayButtonStyle);
+        RenderPushButton(ctx, NextDayHitbox, $"Mở quán Ngày {ctx.Session.Day + 1} (08:00)", NextDayButtonStyle);
     }
 
     private static void RenderDaySummaryPanel(RenderContext ctx)
@@ -277,17 +278,18 @@ public sealed partial class CanvasRenderer
         var session = ctx.Session;
         ctx.Draw(RenderCommand.DrawRoundRect(32, 84, 310, 516, 20, "#FFFDF9", "#DEC3A8", 2.5));
         ctx.Draw(RenderCommand.DrawRoundRect(32, 84, 310, 64, 20, "#F4DFC8", "#DEC3A8", 2));
-        ctx.Draw(RenderCommand.DrawText($"Tổng kết Ngày {session.Day}", 187, 116, UiFont("700 22px"), "#5C3D2E", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText($"Đóng quán • Ngày {session.Day}", 187, 116, UiFont("700 21px"), "#5C3D2E", "center", "middle"));
 
         RenderSummaryStatCard(ctx, 52, 172, "Doanh thu ngày (gồm Tip)", CurrencyFormatter.FormatVnd(session.DayRevenue), "#4D8B52", "#EDF7EE");
         RenderSummaryStatCard(ctx, 52, 276, "Khách phục vụ thành công", $"{session.CustomersServed}", "#5C3D2E", "#FAF3EA");
         RenderSummaryStatCard(ctx, 52, 380, "Khách bỏ đi", $"{session.CustomersLost}", session.CustomersLost > 0 ? "#C0392B" : "#5C3D2E", "#FDF2F0");
 
         var repHint = session.Reputation < session.MaxReputation
-            ? "Sang ngày mới: hồi +1 Tim uy tín"
-            : "Uy tín đang ở mức tối đa (5/5)";
+            ? "Mở quán sáng mai: hồi +1 Tim uy tín"
+            : $"Cấp quán hiện tại: Cấp {session.ShopLevel}";
         ctx.Draw(RenderCommand.DrawRoundRect(52, 496, 270, 76, 14, "#FFF6E9", "#E5C6A8", 1.5));
-        ctx.Draw(RenderCommand.DrawText(repHint, 187, 534, UiFont("600 14px"), "#8C6249", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText(repHint, 187, 524, UiFont("700 13.5px"), "#5C3D2E", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText($"Tổng khách đã phục vụ: {session.TotalCustomersServed}", 187, 548, UiFont("500 12px"), "#8C6249", "center", "middle"));
     }
 
     private static void RenderSummaryStatCard(
@@ -306,13 +308,9 @@ public sealed partial class CanvasRenderer
 
     private static (double X, double Y, double Width, double Height) GetUpgradeCardBounds(int index)
     {
-        if (index < 3)
-        {
-            return (366 + index * 301, 140, 280, 216);
-        }
-
-        var secondRowIndex = index - 3;
-        return (366 + secondRowIndex * 452, 376, 430, 216);
+        var col = index % 3;
+        var row = index / 3;
+        return (366 + col * 301, 140 + row * 236, 280, 216);
     }
 
     private static Hitbox GetUpgradeButtonHitbox(int index, string upgradeId)
@@ -326,7 +324,7 @@ public sealed partial class CanvasRenderer
         if (ctx.ShouldDraw)
         {
             ctx.Draw(RenderCommand.DrawRoundRect(366, 84, 882, 42, 14, "#FFFDF9", "#DEC3A8", 2));
-            ctx.Draw(RenderCommand.DrawText("Cửa Hàng Nâng Cấp & Mở Khóa Thực Đơn", 386, 105, UiFont("700 18px"), "#5C3D2E", "left", "middle"));
+            ctx.Draw(RenderCommand.DrawText("Cửa Hàng Nâng Cấp & Mở Rộng Quán", 386, 105, UiFont("700 18px"), "#5C3D2E", "left", "middle"));
             ctx.Draw(RenderCommand.DrawText($"Tiền hiện có: {CurrencyFormatter.FormatVnd(ctx.Session.Money)}", 1228, 105, UiFont("700 17px"), "#4D8B52", "right", "middle"));
         }
 
@@ -349,20 +347,33 @@ public sealed partial class CanvasRenderer
         var (cardX, cardY, cardW, cardH) = GetUpgradeCardBounds(index);
         var level = UpgradeCatalog.GetCurrentLevel(session, upgrade);
         var nextPrice = UpgradeCatalog.GetNextPrice(session, upgrade);
+        var requiredLevel = UpgradeCatalog.GetRequiredShopLevel(session, upgrade);
+        var levelLocked = requiredLevel is not null && session.ShopLevel < requiredLevel.Value;
         var isMaxed = nextPrice is null;
-        var canAfford = nextPrice is not null && session.Money >= nextPrice.Value;
+        var canAfford = nextPrice is not null && !levelLocked && session.Money >= nextPrice.Value;
 
         ctx.Draw(RenderCommand.DrawRoundRect(cardX, cardY, cardW, cardH, 18, "#FFFDF9", isMaxed ? "#81B29A" : "#DEC3A8", 2));
         ctx.Draw(RenderCommand.DrawCircle(cardX + 26, cardY + 30, 11, upgrade.AccentColor, "#5C3D2E", 1.5));
-        ctx.Draw(RenderCommand.DrawText(upgrade.Name, cardX + 46, cardY + 30, UiFont("700 13.5px"), "#5C3D2E", "left", "middle"));
+        ctx.Draw(RenderCommand.DrawText(upgrade.Name, cardX + 44, cardY + 30, UiFont("700 12.5px"), "#5C3D2E", "left", "middle"));
 
-        ctx.Draw(RenderCommand.DrawRoundRect(cardX + 16, cardY + 54, 88, 26, 10, "#FAF3EA", "#DEC3A8", 1.2));
-        ctx.Draw(RenderCommand.DrawText($"Cấp {level}/{upgrade.MaxLevel}", cardX + 60, cardY + 67, UiFont("700 12px"), "#8C6249", "center", "middle"));
-        ctx.Draw(RenderCommand.DrawText(upgrade.EffectDescription, cardX + 16, cardY + 106, UiFont("500 12px"), "#6E4F3D", "left", "middle"));
+        ctx.Draw(RenderCommand.DrawRoundRect(cardX + 16, cardY + 54, 82, 26, 10, "#FAF3EA", "#DEC3A8", 1.2));
+        ctx.Draw(RenderCommand.DrawText($"Cấp {level}/{upgrade.MaxLevel}", cardX + 57, cardY + 67, UiFont("700 12px"), "#8C6249", "center", "middle"));
+
+        if (requiredLevel is not null)
+        {
+            var reqFill = levelLocked ? "#FDF2F0" : "#EDF7EE";
+            var reqColor = levelLocked ? "#C0392B" : "#3B6E4C";
+            ctx.Draw(RenderCommand.DrawRoundRect(cardX + 106, cardY + 54, 104, 26, 10, reqFill, reqColor, 1.1));
+            ctx.Draw(RenderCommand.DrawText($"Yêu cầu Cấp {requiredLevel}", cardX + 158, cardY + 67, UiFont("700 11px"), reqColor, "center", "middle"));
+        }
+
+        ctx.Draw(RenderCommand.DrawText(upgrade.EffectDescription, cardX + 16, cardY + 106, UiFont("500 11.5px"), "#6E4F3D", "left", "middle"));
 
         var (btnText, btnFill, btnStroke, btnTextColor) = ResolveUpgradeButtonStyle(
             upgrade,
             nextPrice,
+            requiredLevel,
+            levelLocked,
             canAfford,
             ctx.IsHovered(buttonBox));
 
@@ -371,7 +382,7 @@ public sealed partial class CanvasRenderer
             btnText,
             buttonBox.X + buttonBox.Width / 2,
             buttonBox.Y + buttonBox.Height / 2,
-            UiFont("700 13.5px"),
+            UiFont("700 13px"),
             btnTextColor,
             "center",
             "middle"));
@@ -380,6 +391,8 @@ public sealed partial class CanvasRenderer
     private static (string Text, string Fill, string Stroke, string TextColor) ResolveUpgradeButtonStyle(
         UpgradeDefinition upgrade,
         int? nextPrice,
+        int? requiredLevel,
+        bool levelLocked,
         bool canAfford,
         bool hovered)
     {
@@ -390,6 +403,15 @@ public sealed partial class CanvasRenderer
                 "#E3EDE4",
                 "#81B29A",
                 "#3B6E4C");
+        }
+
+        if (levelLocked && requiredLevel is not null)
+        {
+            return (
+                $"Cần Cấp {requiredLevel} ({CurrencyFormatter.FormatShortVnd(nextPrice.Value)})",
+                "#F5EAE6",
+                "#D5B8AF",
+                "#A84E37");
         }
 
         if (canAfford)

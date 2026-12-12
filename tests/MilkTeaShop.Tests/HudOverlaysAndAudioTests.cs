@@ -58,19 +58,21 @@ public class HudOverlaysAndAudioTests
         var engine = CreateStartedEngine();
         var batch = engine.Render();
 
+        var musicBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.HudMusicButton);
         var tutorialBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.HudTutorialButton);
         var recipeBookBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.RecipeBookButton);
         var muteBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.MuteButton);
         var pauseBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.PauseButton);
 
-        // Nằm trên thanh HUD (y <= 64), bên phải vùng Reputation (x = 370..610) và không chồng lấn nhau
-        Hitbox[] hudButtons = [tutorialBox, recipeBookBox, muteBox, pauseBox];
+        // Nằm trên thanh HUD (y <= 64), bên phải vùng Reputation (x <= 604) và không chồng lấn nhau
+        Hitbox[] hudButtons = [musicBox, tutorialBox, recipeBookBox, muteBox, pauseBox];
         foreach (var box in hudButtons)
         {
             Assert.True(box.X > 610);
             Assert.True(box.X + box.Width <= GameConstants.LogicalWidth);
             Assert.True(box.Y >= 0 && box.Y + box.Height <= 64);
         }
+        Assert.True(musicBox.X + musicBox.Width < tutorialBox.X);
         Assert.True(tutorialBox.X + tutorialBox.Width < recipeBookBox.X);
         Assert.True(recipeBookBox.X + recipeBookBox.Width < muteBox.X);
         Assert.True(muteBox.X + muteBox.Width < pauseBox.X);
@@ -196,10 +198,11 @@ public class HudOverlaysAndAudioTests
         Assert.True(customer.Patience < patienceBefore);
         Assert.True(engine.Session.DrinkStation.BrewElapsed > brewBefore);
 
-        // Kết thúc ngày, mở khóa Matcha Kem Cheese trong Shop rồi sang Ngày 2
+        // Kết thúc ngày (21:00 -> bấm Đóng quán), mở khóa Matcha Kem Cheese trong Shop rồi mở quán Ngày 2
         engine.Session.Money = 200_000;
         engine.Session.TimeRemaining = 0.1;
         AdvanceSeconds(engine, 0.1);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
         Assert.Equal(GameState.Shop, engine.State);
 
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockMatchaId));
@@ -243,10 +246,11 @@ public class HudOverlaysAndAudioTests
 
         engine.Session.TimeRemaining = 0.1;
         AdvanceSeconds(engine, 0.1);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
         Assert.Equal(GameState.Shop, engine.State);
         Assert.Empty(engine.Render().SoundEvents);
 
-        // Bấm Mute lại ngay trong Shop (hoặc sau NextDay) -> bật lại âm thanh và phát Click
+        // Bấm Mute lại ngay trong Shop -> bật lại âm thanh và phát Click
         ClickHitbox(engine, HitboxIds.MuteButton);
         Assert.False(engine.Session.IsMuted);
         var unmutedBatch = engine.Render();
@@ -314,9 +318,10 @@ public class HudOverlaysAndAudioTests
         ClickHitbox(engine, HitboxIds.CustomerSlot(nextCustomer.SlotIndex));
         Assert.Contains(SoundEvent.CustomerAngry, engine.Render().SoundEvents);
 
-        // 5. DayComplete khi hết ngày 90s và khi mua nâng cấp trong Shop
+        // 5. DayComplete khi bấm Đóng quán lúc 21:00 và khi mua nâng cấp trong Shop
         engine.Session.TimeRemaining = 0.1;
         AdvanceSeconds(engine, 0.1);
+        ClickHitbox(engine, HitboxIds.CloseShopButton);
         Assert.Equal(GameState.Shop, engine.State);
         Assert.Contains(SoundEvent.DayComplete, engine.Render().SoundEvents);
 

@@ -1,20 +1,248 @@
 let activeLoopId = 0;
 
+const LOFI_TRACKS = {
+    milk_tea_afternoon: {
+        bpm: 82,
+        chords: [
+            [174.61, 220.0, 261.63, 329.63], // Fmaj7
+            [164.81, 196.0, 246.94, 293.66], // Em7
+            [146.83, 174.61, 220.0, 261.63], // Dm7
+            [130.81, 164.81, 196.0, 246.94]  // Cmaj7
+        ],
+        bass: [87.31, 82.41, 73.42, 65.41],
+        melody: [523.25, 0, 659.25, 587.33, 493.88, 0, 587.33, 523.25, 440.0, 0, 523.25, 493.88, 392.0, 440.0, 523.25, 0]
+    },
+    saigon_rain: {
+        bpm: 72,
+        chords: [
+            [146.83, 174.61, 220.0, 261.63, 329.63], // Dm9
+            [196.0, 246.94, 293.66, 349.23],         // G7
+            [130.81, 164.81, 196.0, 246.94, 293.66], // Cmaj9
+            [110.0, 164.81, 196.0, 246.94]           // Am7
+        ],
+        bass: [73.42, 98.0, 65.41, 55.0],
+        melody: [440.0, 0, 523.25, 0, 587.33, 523.25, 493.88, 0, 392.0, 440.0, 493.88, 0, 329.63, 0, 392.0, 440.0]
+    },
+    old_quarter_night: {
+        bpm: 68,
+        chords: [
+            [110.0, 164.81, 196.0, 246.94],  // Am9
+            [174.61, 220.0, 261.63, 329.63], // Fmaj7
+            [146.83, 174.61, 220.0, 261.63], // Dm7
+            [164.81, 207.65, 246.94, 293.66] // E7
+        ],
+        bass: [55.0, 87.31, 73.42, 82.41],
+        melody: [329.63, 0, 392.0, 440.0, 0, 523.25, 493.88, 0, 440.0, 392.0, 349.23, 0, 329.63, 0, 293.66, 0]
+    },
+    morning_sunshine: {
+        bpm: 88,
+        chords: [
+            [196.0, 246.94, 293.66, 369.99], // Gmaj7
+            [164.81, 196.0, 246.94, 293.66], // Em7
+            [130.81, 164.81, 196.0, 246.94], // Cmaj7
+            [146.83, 185.0, 220.0, 261.63]   // D7
+        ],
+        bass: [98.0, 82.41, 65.41, 73.42],
+        melody: [587.33, 659.25, 0, 739.99, 659.25, 587.33, 493.88, 0, 523.25, 587.33, 659.25, 0, 587.33, 493.88, 440.0, 0]
+    }
+};
+
 function createAudioPlayer() {
     let audioCtx = null;
     let isMuted = false;
+    let musicEnabled = true;
+    let activeTrackId = "milk_tea_afternoon";
+    let bgmMasterGain = null;
+    let bgmFilter = null;
+    let noiseBuffer = null;
+    let schedulerTimer = null;
+    let nextStepTime = 0;
+    let stepIndex = 0;
 
     function ensureContext() {
         if (!audioCtx && typeof window !== "undefined") {
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (Ctx) {
                 audioCtx = new Ctx();
+                bgmFilter = audioCtx.createBiquadFilter();
+                bgmFilter.type = "lowpass";
+                bgmFilter.frequency.value = 1750;
+                bgmFilter.Q.value = 0.7;
+
+                bgmMasterGain = audioCtx.createGain();
+                bgmMasterGain.gain.value = 0.0001;
+
+                bgmFilter.connect(bgmMasterGain);
+                bgmMasterGain.connect(audioCtx.destination);
+
+                // Buffer nhiễu nhẹ cho trống snare/hi-hat lofi
+                const sampleRate = audioCtx.sampleRate;
+                const length = Math.floor(sampleRate * 0.25);
+                noiseBuffer = audioCtx.createBuffer(1, length, sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < length; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
             }
         }
         if (audioCtx && audioCtx.state === "suspended") {
             audioCtx.resume().catch(() => {});
         }
         return audioCtx;
+    }
+
+    function updateBgmGain() {
+        if (!audioCtx || !bgmMasterGain) return;
+        const shouldPlay = !isMuted && musicEnabled && Boolean(activeTrackId);
+        const target = shouldPlay ? 0.28 : 0.0001;
+        bgmMasterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        bgmMasterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+
+        if (shouldPlay && !schedulerTimer) {
+            nextStepTime = audioCtx.currentTime + 0.06;
+            schedulerTimer = window.setInterval(scheduleLofiSteps, 90);
+        } else if (!shouldPlay && schedulerTimer) {
+            window.clearInterval(schedulerTimer);
+            schedulerTimer = null;
+        }
+    }
+
+    function playRhodesChord(ctx, freqs, startAt, duration) {
+        for (let i = 0; i < freqs.length; i++) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = i % 2 === 0 ? "triangle" : "sine";
+            // Detune cực nhẹ tạo chất lofi analog ấm áp
+            osc.frequency.setValueAtTime(freqs[i], startAt);
+            osc.detune.setValueAtTime((i - 1.5) * 4, startAt);
+
+            g.gain.setValueAtTime(0.0001, startAt);
+            g.gain.linearRampToValueAtTime(0.065 / freqs.length, startAt + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0008, startAt + duration);
+
+            osc.connect(g);
+            g.connect(bgmFilter);
+            osc.start(startAt);
+            osc.stop(startAt + duration + 0.05);
+            osc.onended = () => { osc.disconnect(); g.disconnect(); };
+        }
+    }
+
+    function playLofiBass(ctx, freq, startAt, duration) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, startAt);
+        g.gain.setValueAtTime(0.0001, startAt);
+        g.gain.linearRampToValueAtTime(0.11, startAt + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, startAt + duration);
+
+        osc.connect(g);
+        g.connect(bgmFilter);
+        osc.start(startAt);
+        osc.stop(startAt + duration + 0.04);
+        osc.onended = () => { osc.disconnect(); g.disconnect(); };
+    }
+
+    function playLofiMelody(ctx, freq, startAt, duration) {
+        if (!freq) return;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, startAt);
+        g.gain.setValueAtTime(0.0001, startAt);
+        g.gain.linearRampToValueAtTime(0.048, startAt + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0008, startAt + duration);
+
+        osc.connect(g);
+        g.connect(bgmFilter);
+        osc.start(startAt);
+        osc.stop(startAt + duration + 0.04);
+        osc.onended = () => { osc.disconnect(); g.disconnect(); };
+    }
+
+    function playLofiKick(ctx, startAt) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(115, startAt);
+        osc.frequency.exponentialRampToValueAtTime(42, startAt + 0.14);
+        g.gain.setValueAtTime(0.16, startAt);
+        g.gain.exponentialRampToValueAtTime(0.001, startAt + 0.18);
+
+        osc.connect(g);
+        g.connect(bgmFilter);
+        osc.start(startAt);
+        osc.stop(startAt + 0.2);
+        osc.onended = () => { osc.disconnect(); g.disconnect(); };
+    }
+
+    function playLofiNoiseHit(ctx, startAt, isSnare) {
+        if (!noiseBuffer) return;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = isSnare ? "bandpass" : "highpass";
+        filter.frequency.value = isSnare ? 1200 : 4200;
+
+        const g = ctx.createGain();
+        const peak = isSnare ? 0.055 : 0.018;
+        const dur = isSnare ? 0.11 : 0.04;
+        g.gain.setValueAtTime(peak, startAt);
+        g.gain.exponentialRampToValueAtTime(0.0008, startAt + dur);
+
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(bgmFilter);
+        src.start(startAt);
+        src.stop(startAt + dur + 0.02);
+        src.onended = () => { src.disconnect(); filter.disconnect(); g.disconnect(); };
+    }
+
+    function scheduleLofiSteps() {
+        if (!audioCtx || audioCtx.state !== "running" || isMuted || !musicEnabled) {
+            return;
+        }
+
+        const track = LOFI_TRACKS[activeTrackId] || LOFI_TRACKS.milk_tea_afternoon;
+        const eighthDur = 60.0 / track.bpm / 2.0; // mỗi bước = móc đơn (8 bước = 1 ô nhịp)
+
+        while (nextStepTime < audioCtx.currentTime + 0.28) {
+            const barIndex = Math.floor(stepIndex / 8) % track.chords.length;
+            const beatStep = stepIndex % 8;
+            const swingOffset = beatStep % 2 === 1 ? eighthDur * 0.12 : 0;
+            const t = nextStepTime + swingOffset;
+
+            // Hợp âm Rhodes đầu mỗi ô nhịp và đệm nhẹ phách 3.5
+            if (beatStep === 0) {
+                playRhodesChord(audioCtx, track.chords[barIndex], t, eighthDur * 7.4);
+                playLofiBass(audioCtx, track.bass[barIndex], t, eighthDur * 3.6);
+            } else if (beatStep === 5) {
+                playLofiBass(audioCtx, track.bass[barIndex] * 1.25, t, eighthDur * 2.2);
+            }
+
+            // Giai điệu chill nhẹ theo chu kỳ 16 bước
+            if (stepIndex % 2 === 0) {
+                const melNote = track.melody[Math.floor(stepIndex / 2) % track.melody.length];
+                if (melNote) {
+                    playLofiMelody(audioCtx, melNote, t, eighthDur * 2.1);
+                }
+            }
+
+            // Trống boom-bap lofi mềm mại
+            if (beatStep === 0 || beatStep === 5) {
+                playLofiKick(audioCtx, t);
+            }
+            if (beatStep === 2 || beatStep === 6) {
+                playLofiNoiseHit(audioCtx, t, true);
+            }
+            if (beatStep % 2 === 1) {
+                playLofiNoiseHit(audioCtx, t, false);
+            }
+
+            nextStepTime += eighthDur;
+            stepIndex = (stepIndex + 1) % 64;
+        }
     }
 
     function playTone(freqStart, freqEnd, duration, type, gainPeak, delaySeconds = 0) {
@@ -47,9 +275,34 @@ function createAudioPlayer() {
     }
 
     return {
-        unlock: ensureContext,
+        unlock() {
+            ensureContext();
+            updateBgmGain();
+        },
         setMuted(muted) {
-            isMuted = Boolean(muted);
+            const next = Boolean(muted);
+            if (next !== isMuted) {
+                isMuted = next;
+                updateBgmGain();
+            }
+        },
+        syncMusic(trackId, enabled) {
+            const nextEnabled = Boolean(enabled);
+            const nextTrack = trackId || "milk_tea_afternoon";
+            if (nextTrack !== activeTrackId) {
+                activeTrackId = nextTrack;
+                stepIndex = 0;
+            }
+            if (nextEnabled !== musicEnabled) {
+                musicEnabled = nextEnabled;
+            }
+            updateBgmGain();
+        },
+        dispose() {
+            if (schedulerTimer) {
+                window.clearInterval(schedulerTimer);
+                schedulerTimer = null;
+            }
         },
         play(soundEvent) {
             if (isMuted) return;
@@ -407,6 +660,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         executeCommands(ctx, payload.commands || [], logicalWidth, logicalHeight);
 
         audio.setMuted(Boolean(payload.isMuted));
+        audio.syncMusic(payload.musicTrackId, payload.isMusicPlaying);
         if (!payload.isMuted && payload.soundEvents) {
             for (let i = 0; i < payload.soundEvents.length; i++) {
                 audio.play(payload.soundEvents[i]);

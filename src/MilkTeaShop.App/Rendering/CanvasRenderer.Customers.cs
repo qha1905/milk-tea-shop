@@ -36,29 +36,41 @@ public sealed partial class CanvasRenderer
     private static SnackVisualConfig GetSnackVisual(string menuItemId) =>
         SnackVisualsById.TryGetValue(menuItemId, out var config) ? config : DefaultSnackVisual;
 
-    private static double GetTableCenterX(int slotIndex) => 372.0 + slotIndex * 174.0;
-
-    private static Hitbox GetCustomerSlotHitbox(int slotIndex)
+    private static double GetTableCenterX(int slotIndex, int tableCount) => tableCount switch
     {
-        var centerX = GetTableCenterX(slotIndex);
-        return new Hitbox(HitboxIds.CustomerSlot(slotIndex), centerX - 80, 82, 160, 262);
+        5 => 352.0 + slotIndex * 140.0,
+        6 => 342.0 + slotIndex * 116.0,
+        _ => 372.0 + slotIndex * 174.0
+    };
+
+    private static Hitbox GetCustomerSlotHitbox(int slotIndex, int tableCount)
+    {
+        var centerX = GetTableCenterX(slotIndex, tableCount);
+        var halfW = tableCount switch
+        {
+            5 => 64.0,
+            6 => 54.0,
+            _ => 80.0
+        };
+        return new Hitbox(HitboxIds.CustomerSlot(slotIndex), centerX - halfW, 82, halfW * 2, 262);
     }
 
     private static void RenderCustomers(RenderContext ctx)
     {
         var slots = ctx.Session.CustomerSlots;
+        var tableCount = ctx.Session.ActiveCustomerSlotCount;
 
-        // Vẽ trước phần lưng ghế gỗ cho cả 4 bàn ở khu ngồi lại
+        // Vẽ trước phần lưng ghế gỗ cho tất cả các bàn đang mở (4, 5 hoặc 6 bàn)
         if (ctx.ShouldDraw)
         {
-            for (var i = 0; i < GameConstants.MaxCustomerSlots; i++)
+            for (var i = 0; i < tableCount; i++)
             {
-                RenderTableChairBack(ctx, GetTableCenterX(i));
+                RenderTableChairBack(ctx, GetTableCenterX(i, tableCount));
             }
         }
 
         // Đăng ký hitbox bàn cho khách đang có và vẽ khách đang ngồi tại bàn hoặc đang di chuyển
-        for (var i = 0; i < slots.Length; i++)
+        for (var i = 0; i < tableCount; i++)
         {
             var customer = slots[i];
             if (customer is null)
@@ -66,14 +78,14 @@ public sealed partial class CanvasRenderer
                 continue;
             }
 
-            var hitbox = GetCustomerSlotHitbox(i);
+            var hitbox = GetCustomerSlotHitbox(i, tableCount);
             ctx.AddHitbox(hitbox);
             if (!ctx.ShouldDraw)
             {
                 continue;
             }
 
-            var tableX = GetTableCenterX(i);
+            var tableX = GetTableCenterX(i, tableCount);
             var (cx, cy) = ResolveCustomerPosition(customer, tableX);
             RenderCustomerAvatar(ctx, cx, cy, customer);
 
@@ -84,7 +96,7 @@ public sealed partial class CanvasRenderer
                 RenderOrderBubble(ctx, cx, bubbleY, customer);
                 if (customer.Phase == CustomerPhase.SeatedWaiting)
                 {
-                    RenderPatienceBar(ctx, cx - 50, bubbleY + 42.0, 100.0, 11.0, customer);
+                    RenderPatienceBar(ctx, cx - 44, bubbleY + 42.0, 88.0, 11.0, customer);
                 }
             }
         }
@@ -95,16 +107,23 @@ public sealed partial class CanvasRenderer
             return;
         }
 
-        for (var i = 0; i < GameConstants.MaxCustomerSlots; i++)
+        var tableWidth = tableCount switch
         {
-            var tableX = GetTableCenterX(i);
+            5 => 102.0,
+            6 => 94.0,
+            _ => 112.0
+        };
+
+        for (var i = 0; i < tableCount; i++)
+        {
+            var tableX = GetTableCenterX(i, tableCount);
             var customer = slots[i];
             var isHighlighted = customer is not null
                 && ((ctx.Session.ServingInteraction.SelectedSlot is not null || ctx.Session.ServingInteraction.IsDragging)
                     || customer.IsWaitingToPay)
-                && ctx.IsHovered(GetCustomerSlotHitbox(i));
+                && ctx.IsHovered(GetCustomerSlotHitbox(i, tableCount));
 
-            RenderTableForeground(ctx, tableX, i + 1, customer, isHighlighted);
+            RenderTableForeground(ctx, tableX, tableWidth, i + 1, customer, isHighlighted);
 
             if (customer is { IsWaitingToPay: true })
             {
@@ -147,27 +166,30 @@ public sealed partial class CanvasRenderer
     private static void RenderTableChairBack(RenderContext ctx, double cx)
     {
         // Chân ghế & lưng ghế gỗ ấm cúng
-        ctx.Draw(RenderCommand.DrawRoundRect(cx - 28, 224, 56, 36, 10, "#C98D5B", "#8C5A3C", 1.8));
-        ctx.Draw(RenderCommand.DrawRect(cx - 22, 258, 8, 30, "#A86D43", "#7C4D2B", 1.3));
-        ctx.Draw(RenderCommand.DrawRect(cx + 14, 258, 8, 30, "#A86D43", "#7C4D2B", 1.3));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 26, 224, 52, 36, 10, "#C98D5B", "#8C5A3C", 1.8));
+        ctx.Draw(RenderCommand.DrawRect(cx - 20, 258, 8, 30, "#A86D43", "#7C4D2B", 1.3));
+        ctx.Draw(RenderCommand.DrawRect(cx + 12, 258, 8, 30, "#A86D43", "#7C4D2B", 1.3));
     }
 
     private static void RenderTableForeground(
         RenderContext ctx,
         double cx,
+        double tableWidth,
         int tableNumber,
         CustomerState? customer,
         bool isHighlighted)
     {
+        var halfW = tableWidth / 2.0;
+
         // Chân bàn gỗ
         ctx.Draw(RenderCommand.DrawRect(cx - 8, 304, 16, 34, "#8C5A3C", "#5C3D2E", 1.5));
-        ctx.Draw(RenderCommand.DrawRoundRect(cx - 32, 332, 64, 9, 4, "#7C4D2B", "#5C3D2E", 1.4));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 30, 332, 60, 9, 4, "#7C4D2B", "#5C3D2E", 1.4));
 
         // Mặt bàn gỗ
         var tableStroke = isHighlighted ? "#E07A5F" : customer is { IsWaitingToPay: true } ? "#4D8B52" : "#7C4D2B";
         var tableStrokeWidth = isHighlighted || customer is { IsWaitingToPay: true } ? 3.0 : 2.0;
-        ctx.Draw(RenderCommand.DrawRoundRect(cx - 56, 278, 112, 28, 10, "#DFAC7C", tableStroke, tableStrokeWidth));
-        ctx.Draw(RenderCommand.DrawRoundRect(cx - 52, 282, 104, 10, 5, "#F2CFA9", alpha: 0.75));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - halfW, 278, tableWidth, 28, 10, "#DFAC7C", tableStroke, tableStrokeWidth));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - halfW + 4, 282, tableWidth - 8, 10, 5, "#F2CFA9", alpha: 0.75));
 
         // Thẻ số bàn
         ctx.Draw(RenderCommand.DrawRoundRect(cx - 24, 290, 48, 16, 5, "#5C3D2E"));

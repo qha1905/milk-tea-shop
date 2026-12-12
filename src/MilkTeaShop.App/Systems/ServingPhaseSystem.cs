@@ -35,14 +35,11 @@ public sealed class ServingPhaseSystem
             return false;
         }
 
-        if (session.TimeRemaining <= 0)
-        {
-            session.TimeRemaining = 0;
-            return false;
-        }
+        var stepDelta = session.TimeRemaining > 0
+            ? Math.Min(deltaTime, session.TimeRemaining)
+            : deltaTime;
 
-        var stepDelta = Math.Min(deltaTime, session.TimeRemaining);
-        if (!session.GuidedTutorial.IsActive)
+        if (!session.GuidedTutorial.IsActive && session.TimeRemaining > 0)
         {
             session.TimeRemaining = Math.Max(0, session.TimeRemaining - stepDelta);
             if (session.TimeRemaining <= 1e-9)

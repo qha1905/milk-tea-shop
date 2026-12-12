@@ -33,7 +33,8 @@ public sealed class CustomerSystem
         double deltaTime,
         List<SoundEvent> pendingSounds)
     {
-        for (var i = 0; i < session.CustomerSlots.Length; i++)
+        var activeSlots = session.ActiveCustomerSlotCount;
+        for (var i = 0; i < activeSlots; i++)
         {
             var customer = session.CustomerSlots[i];
             if (customer is null)
@@ -42,7 +43,7 @@ public sealed class CustomerSystem
             }
 
             var remainingDelta = AdvanceCustomerPhase(customer, deltaTime);
-            if (customer.Phase != CustomerPhase.SeatedWaiting || remainingDelta <= 0)
+            if (session.IsClosingTime || customer.Phase != CustomerPhase.SeatedWaiting || remainingDelta <= 0)
             {
                 continue;
             }
@@ -118,6 +119,11 @@ public sealed class CustomerSystem
         IRandomSource random,
         GuidedTutorialSystem? guidedTutorialSystem)
     {
+        if (session.IsClosingTime)
+        {
+            return;
+        }
+
         session.CustomerSpawnTimer = Math.Max(0, session.CustomerSpawnTimer - deltaTime);
         if (guidedTutorialSystem is not null && guidedTutorialSystem.TrySpawnGuidedCustomer(session))
         {
@@ -129,8 +135,9 @@ public sealed class CustomerSystem
             return;
         }
 
-        var emptySlotIndices = new List<int>(GameConstants.MaxCustomerSlots);
-        for (var i = 0; i < session.CustomerSlots.Length; i++)
+        var activeSlots = session.ActiveCustomerSlotCount;
+        var emptySlotIndices = new List<int>(activeSlots);
+        for (var i = 0; i < activeSlots; i++)
         {
             if (session.CustomerSlots[i] is null)
             {
