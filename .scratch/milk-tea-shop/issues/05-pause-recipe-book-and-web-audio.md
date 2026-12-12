@@ -4,10 +4,10 @@
 
 **Blocked by:** 04: Hết ngày 90s, Shop Phase, 5 UpgradeItem & Độ khó theo ngày
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Mở **Pause** đóng băng đồng hồ 90s, thanh **Patience** của **Customer**, tiến độ pha/chiên và sinh khách mới; chọn **Tiếp tục** khôi phục chính xác trạng thái cũ; chọn **Về Menu** quay về màn hình `Menu`.
-- [ ] Mở **Recipe Book** tạm dừng thời gian chơi và hiển thị đúng danh sách **Recipe** của các món đồ uống đã mở khóa (2 món ban đầu, và tự động hiển thị thêm `Matcha Kem Cheese` sau khi mở khóa trong Shop); đóng modal tiếp tục chơi bình thường.
-- [ ] Nút **Mute/Unmute** trên HUD chuyển đổi trạng thái tắt/bật âm thanh tức thì; khi đang Mute, batch sự kiện âm thanh không phát ra Web Audio (hoặc bị chặn phát ở biên audio).
-- [ ] Cả 5 sự kiện âm thanh (`Click`, `ItemReady`, `ServeSuccess`, `CustomerAngry`, `DayComplete`) được phát sinh đúng ngữ cảnh gameplay (bấm nút, món xong, giao trọn đơn nhận tiền, sai công thức/giao sai/hết kiên nhẫn, hết ngày/mua nâng cấp) và lớp JS tổng hợp âm thanh Web Audio không cần file audio ngoài.
-- [ ] Hành vi đóng băng khi Pause/**Recipe Book**, nội dung **Recipe Book** theo trạng thái mở khóa, Mute và sự kiện âm thanh phát sinh trong batch được kiểm chứng qua seam `GameEngine` (`dotnet test` xanh, `dotnet build` sạch).
+- [x] Mở **Pause** đóng băng đồng hồ 90s, thanh **Patience** của **Customer**, tiến độ pha/chiên và sinh khách mới; chọn **Tiếp tục** khôi phục chính xác trạng thái cũ; chọn **Về Menu** quay về màn hình `Menu`.
+- [x] Mở **Recipe Book** tạm dừng thời gian chơi và hiển thị đúng danh sách **Recipe** của các món đồ uống đã mở khóa (2 món ban đầu, và tự động hiển thị thêm `Matcha Kem Cheese` sau khi mở khóa trong Shop); đóng modal tiếp tục chơi bình thường.
+- [x] Nút **Mute/Unmute** trên HUD chuyển đổi trạng thái tắt/bật âm thanh tức thì; khi đang Mute, batch sự kiện âm thanh không phát ra Web Audio (hoặc bị chặn phát ở biên audio).
+- [x] Cả 5 sự kiện âm thanh (`Click`, `ItemReady`, `ServeSuccess`, `CustomerAngry`, `DayComplete`) được phát sinh đúng ngữ cảnh gameplay (bấm nút, món xong, giao trọn đơn nhận tiền, sai công thức/giao sai/hết kiên nhẫn, hết ngày/mua nâng cấp) và lớp JS tổng hợp âm thanh Web Audio không cần file audio ngoài.
+- [x] Hành vi đóng băng khi Pause/**Recipe Book**, nội dung **Recipe Book** theo trạng thái mở khóa, Mute và sự kiện âm thanh phát sinh trong batch được kiểm chứng qua seam `GameEngine` (`dotnet test` xanh, `dotnet build` sạch).
