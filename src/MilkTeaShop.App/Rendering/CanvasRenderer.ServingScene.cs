@@ -625,7 +625,7 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRoundRect(HudMusicHitbox.X, HudMusicHitbox.Y, HudMusicHitbox.Width, HudMusicHitbox.Height, 12, fill, active ? "#C8E6C9" : "#DEC3A8", 1.5));
         ctx.Draw(RenderCommand.DrawCircle(HudMusicHitbox.X + 20, HudMusicHitbox.Y + 20, 9.5, active ? "#FFE8A3" : "#FFF8EE", "#3E271D", 1.3));
         ctx.Draw(RenderCommand.DrawText("♪", HudMusicHitbox.X + 20, HudMusicHitbox.Y + 21, UiFont("700 13px"), "#5C3D2E", "center", "middle"));
-        ctx.Draw(RenderCommand.DrawText("Nhạc có lời", HudMusicHitbox.X + 75, HudMusicHitbox.Y + 20, UiFont("700 12.5px"), "#FFF8EE", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText("Nhạc quán", HudMusicHitbox.X + 75, HudMusicHitbox.Y + 20, UiFont("700 13px"), "#FFF8EE", "center", "middle"));
     }
 
     private static void RenderHudTutorialButton(RenderContext ctx)

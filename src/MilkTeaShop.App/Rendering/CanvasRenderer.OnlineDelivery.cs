@@ -184,7 +184,7 @@ public sealed partial class CanvasRenderer
         // Model Shipper mặc đồng phục hãng + đội mũ bảo hiểm + đeo thùng giữ nhiệt
         var arriveSlide = (1.0 - EaseOutCubic(order.ArriveProgress)) * 22.0;
         var bob = Math.Sin(ctx.Session.ElapsedVisualTime * 5.0 + order.SlotIndex * 1.4) * 1.6;
-        RenderShipperAvatar(ctx, cardBox.X + 31.0 + arriveSlide, cardBox.Y + 58.0 + bob, brand, order.PatienceLevel);
+        RenderShipperAvatar(ctx, cardBox.X + 33.0 + arriveSlide, cardBox.Y + 58.0 + bob, brand, order.PatienceLevel);
 
         // Cột thông tin đơn hàng bên phải Shipper
         var infoX = cardBox.X + 60.0;
@@ -281,14 +281,14 @@ public sealed partial class CanvasRenderer
         DeliveryBrandDefinition brand,
         PatienceLevel patienceLevel)
     {
-        // Thùng giữ nhiệt giao hàng vuông đeo sau lưng (in mã thương hiệu SF / GF / SM / be)
-        ctx.Draw(RenderCommand.DrawRoundRect(cx - 24, cy - 6, 22, 28, 5, brand.PrimaryColor, brand.DarkAccentColor, 1.5));
-        ctx.Draw(RenderCommand.DrawText(brand.ShortCode, cx - 13, cy + 8, UiFont("700 8.5px"), brand.BadgeTextColor, "center", "middle"));
+        // Thùng giữ nhiệt giao hàng vuông đeo sau lưng (in rõ mã thương hiệu SF / GF / SM / be)
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 27, cy - 6, 21, 28, 5, brand.PrimaryColor, brand.DarkAccentColor, 1.5));
+        ctx.Draw(RenderCommand.DrawText(brand.ShortCode, cx - 17.5, cy + 8, UiFont("700 8px"), brand.BadgeTextColor, "center", "middle"));
 
         // Thân áo khoác đồng phục shipper
-        ctx.Draw(RenderCommand.DrawRoundRect(cx - 10, cy + 6, 28, 28, 9, brand.PrimaryColor, "#3E271D", 1.5));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 9, cy + 6, 27, 28, 9, brand.PrimaryColor, "#3E271D", 1.5));
         // Dải phản quang trước áo
-        ctx.Draw(RenderCommand.DrawLine(cx - 8, cy + 20, cx + 16, cy + 20, "#FFFFFF", 2.0));
+        ctx.Draw(RenderCommand.DrawLine(cx - 7, cy + 20, cx + 16, cy + 20, "#FFFFFF", 2.0));
 
         // Đầu & khuôn mặt shipper
         ctx.Draw(RenderCommand.DrawCircle(cx + 4, cy - 7, 13.5, "#FDE2C8", "#5C3D2E", 1.5));

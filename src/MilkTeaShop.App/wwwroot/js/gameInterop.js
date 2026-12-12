@@ -48,6 +48,54 @@ const LOFI_TRACKS = {
         ],
         bass: [73.42, 98.0, 65.41, 55.0],
         melody: [440.0, 0, 523.25, 493.88, 440.0, 0, 392.0, 329.63, 349.23, 0, 440.0, 392.0, 329.63, 0, 293.66, 0]
+    },
+    milk_tea_afternoon: {
+        youtubeId: null,
+        bpm: 74,
+        chords: [
+            [174.61, 220.0, 261.63, 329.63], // Fmaj7
+            [164.81, 196.0, 246.94, 293.66], // Em7
+            [146.83, 174.61, 220.0, 261.63], // Dm7
+            [130.81, 164.81, 196.0, 246.94]  // Cmaj7
+        ],
+        bass: [87.31, 82.41, 73.42, 65.41],
+        melody: [523.25, 0, 493.88, 440.0, 392.0, 0, 440.0, 523.25, 587.33, 0, 523.25, 493.88, 440.0, 0, 392.0, 0]
+    },
+    saigon_rain: {
+        youtubeId: null,
+        bpm: 72,
+        chords: [
+            [146.83, 174.61, 220.0, 261.63], // Dm7
+            [196.0, 246.94, 293.66, 349.23], // G7
+            [130.81, 164.81, 196.0, 246.94], // Cmaj7
+            [110.0, 164.81, 196.0, 261.63]   // Am7
+        ],
+        bass: [73.42, 98.0, 65.41, 55.0],
+        melody: [440.0, 523.25, 0, 493.88, 440.0, 392.0, 0, 349.23, 392.0, 440.0, 0, 523.25, 493.88, 0, 392.0, 0]
+    },
+    morning_coffee_lofi: {
+        youtubeId: null,
+        bpm: 84,
+        chords: [
+            [196.0, 246.94, 293.66, 369.99], // Gmaj7
+            [164.81, 196.0, 246.94, 293.66], // Em7
+            [110.0, 130.81, 164.81, 196.0],  // Am7
+            [146.83, 185.0, 220.0, 261.63]   // D7
+        ],
+        bass: [98.0, 82.41, 55.0, 73.42],
+        melody: [587.33, 0, 659.25, 587.33, 493.88, 0, 523.25, 587.33, 659.25, 0, 739.99, 659.25, 587.33, 493.88, 440.0, 0]
+    },
+    late_night_lamp_lofi: {
+        youtubeId: null,
+        bpm: 68,
+        chords: [
+            [130.81, 155.56, 196.0, 233.08], // Cm7
+            [174.61, 207.65, 261.63, 311.13],// Fm7
+            [116.54, 146.83, 174.61, 207.65],// Bb7
+            [155.56, 196.0, 233.08, 293.66]  // Ebmaj7
+        ],
+        bass: [65.41, 87.31, 58.27, 77.78],
+        melody: [392.0, 0, 466.16, 440.0, 392.0, 0, 349.23, 311.13, 349.23, 0, 392.0, 466.16, 523.25, 0, 466.16, 0]
     }
 };
 
@@ -479,8 +527,8 @@ function createAudioPlayer() {
         syncMusic(trackId, enabled, youtubeVideoId) {
             const nextEnabled = Boolean(enabled);
             const nextTrack = trackId || "phep_mau_lofi";
-            const fallbackYtId = (LOFI_TRACKS[nextTrack] || LOFI_TRACKS.phep_mau_lofi).youtubeId;
-            const nextYtId = youtubeVideoId || fallbackYtId;
+            const trackDef = LOFI_TRACKS[nextTrack];
+            const nextYtId = youtubeVideoId ? youtubeVideoId : (trackDef ? trackDef.youtubeId : null);
 
             let changed = false;
             if (nextTrack !== activeTrackId || nextYtId !== activeYoutubeId) {
@@ -699,15 +747,32 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     let dpr = 1;
     let isForceLandscape = false;
     let orientationLockAttempted = false;
+    let activePointerId = null;
 
-    function getViewportSize() {
+    const viewportEl = canvas.parentElement;
+
+    function getSafeAreaBox() {
         const vv = window.visualViewport;
-        const w = vv ? vv.width : window.innerWidth;
-        const h = vv ? vv.height : window.innerHeight;
-        return {
-            width: Math.max(180, Math.round(w)),
-            height: Math.max(180, Math.round(h))
-        };
+        const rawW = vv ? vv.width : window.innerWidth;
+        const rawH = vv ? vv.height : window.innerHeight;
+        const offsetLeft = vv ? vv.offsetLeft : 0;
+        const offsetTop = vv ? vv.offsetTop : 0;
+
+        let padTop = 0, padRight = 0, padBottom = 0, padLeft = 0;
+        if (viewportEl) {
+            const cs = window.getComputedStyle(viewportEl);
+            padTop = parseFloat(cs.paddingTop) || 0;
+            padRight = parseFloat(cs.paddingRight) || 0;
+            padBottom = parseFloat(cs.paddingBottom) || 0;
+            padLeft = parseFloat(cs.paddingLeft) || 0;
+        }
+
+        const availW = Math.max(180, Math.floor(rawW - padLeft - padRight));
+        const availH = Math.max(180, Math.floor(rawH - padTop - padBottom));
+        const centerX = offsetLeft + padLeft + availW / 2;
+        const centerY = offsetTop + padTop + availH / 2;
+
+        return { availW, availH, centerX, centerY };
     }
 
     function isMobileContext(availW, availH) {
@@ -719,8 +784,8 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
     function tryLockLandscapeOrientation() {
         if (orientationLockAttempted) return;
-        const { width, height } = getViewportSize();
-        if (!isMobileContext(width, height)) return;
+        const { availW, availH } = getSafeAreaBox();
+        if (!isMobileContext(availW, availH)) return;
         orientationLockAttempted = true;
 
         try {
@@ -737,17 +802,17 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
     function resizeCanvas() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const { width: availW, height: availH } = getViewportSize();
+        const { availW, availH, centerX, centerY } = getSafeAreaBox();
 
-        // Trên mobile đang cầm dọc -> tự động xoay 90° ghim màn hình ngang lấp đầy toàn màn hình
+        // Trên mobile đang cầm dọc -> tự động xoay 90° ghim màn hình ngang, tôn trọng safe-area (tai thỏ/Dynamic Island)
         isForceLandscape = availH > availW && isMobileContext(availW, availH);
 
         const landscapeW = isForceLandscape ? availH : availW;
         const landscapeH = isForceLandscape ? availW : availH;
 
-        // Lấp đầy khung nhìn laptop & điện thoại; chỉ giới hạn trên màn hình siêu rộng (> 2.5:1) để không méo hình
-        const maxAspectRatio = 2.5;
-        const minAspectRatio = 1.25;
+        // Lấp đầy khung nhìn laptop & điện thoại nhưng giữ tỉ lệ dễ đọc (1.45..2.02) để không méo chữ/hình trên màn 20:9
+        const maxAspectRatio = 2.02;
+        const minAspectRatio = 1.45;
         let cssWidth = landscapeW;
         let cssHeight = landscapeH;
         const currentRatio = cssWidth / cssHeight;
@@ -766,8 +831,8 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
         if (isForceLandscape) {
             canvas.style.position = "fixed";
-            canvas.style.left = "50%";
-            canvas.style.top = "50%";
+            canvas.style.left = `${centerX}px`;
+            canvas.style.top = `${centerY}px`;
             canvas.style.transformOrigin = "center center";
             canvas.style.transform = "translate(-50%, -50%) rotate(90deg)";
         } else {
@@ -780,13 +845,31 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
         canvas.width = Math.max(1, Math.round(cssWidth * dpr));
         canvas.height = Math.max(1, Math.round(cssHeight * dpr));
+
+        window.__milkTeaViewportDebug = {
+            isForceLandscape,
+            cssWidth,
+            cssHeight,
+            availW,
+            availH,
+            scaleX,
+            scaleY,
+            dpr
+        };
+    }
+
+    function scheduleOrientationResize() {
+        resizeCanvas();
+        window.setTimeout(resizeCanvas, 120);
+        window.setTimeout(resizeCanvas, 320);
     }
 
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
-    window.addEventListener("orientationchange", resizeCanvas);
+    window.addEventListener("orientationchange", scheduleOrientationResize);
     if (window.visualViewport) {
         window.visualViewport.addEventListener("resize", resizeCanvas);
+        window.visualViewport.addEventListener("scroll", resizeCanvas);
     }
 
     const input = {
@@ -815,6 +898,10 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         ev.preventDefault();
         audio.unlock();
         tryLockLandscapeOrientation();
+        if (activePointerId !== null && activePointerId !== ev.pointerId) {
+            return;
+        }
+        activePointerId = ev.pointerId;
         updatePointerCoords(ev);
         input.isDown = true;
         input.justPressed = true;
@@ -824,10 +911,17 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     });
 
     canvas.addEventListener("pointermove", (ev) => {
+        if (activePointerId !== null && activePointerId !== ev.pointerId) {
+            return;
+        }
         updatePointerCoords(ev);
     });
 
     function handlePointerEnd(ev) {
+        if (activePointerId !== null && activePointerId !== ev.pointerId) {
+            return;
+        }
+        activePointerId = null;
         audio.unlock();
         updatePointerCoords(ev);
         if (input.isDown) {
@@ -838,6 +932,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
 
     canvas.addEventListener("pointerup", handlePointerEnd);
     canvas.addEventListener("pointercancel", handlePointerEnd);
+    canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
 
     if (activeLoopId) {
         cancelAnimationFrame(activeLoopId);

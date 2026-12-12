@@ -503,23 +503,57 @@ public class NewShopExperienceTests
         Assert.Equal(GameState.MusicPlayer, engine.State);
 
         var musicBatch = engine.Render();
-        Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Nhạc Nền Quán • Nhạc Có Lời TikTok");
-        Assert.Equal(4, LofiMusicCatalog.AllTracks.Count);
+        Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Nhạc Nền Quán • Nhạc Có Lời & Lofi Không Lời");
+        Assert.Equal(8, LofiMusicCatalog.AllTracks.Count);
+        Assert.Equal(4, LofiMusicCatalog.VocalTracks.Count);
+        Assert.Equal(4, LofiMusicCatalog.InstrumentalTracks.Count);
+
+        var trackBoxes = new List<Hitbox>();
         foreach (var track in LofiMusicCatalog.AllTracks)
         {
-            Assert.Equal(11, track.YouTubeVideoId.Length);
-            Assert.Contains("Có lời", track.Title);
-            Assert.Contains(musicBatch.Hitboxes, h => h.Id == HitboxIds.MusicTrack(track.Id));
+            if (track.HasVocals)
+            {
+                Assert.NotNull(track.YouTubeVideoId);
+                Assert.Equal(11, track.YouTubeVideoId!.Length);
+            }
+            else
+            {
+                Assert.Null(track.YouTubeVideoId);
+            }
+
+            var box = Assert.Single(musicBatch.Hitboxes, h => h.Id == HitboxIds.MusicTrack(track.Id));
+            trackBoxes.Add(box);
             Assert.Contains(musicBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == track.Title);
+        }
+
+        // Kiểm tra toàn bộ 8 ô nhạc 2 cột không chồng lấn nhau và nằm gọn trong khung 1280x720
+        for (var i = 0; i < trackBoxes.Count; i++)
+        {
+            var a = trackBoxes[i];
+            Assert.True(a.X >= 0 && a.X + a.Width <= GameConstants.LogicalWidth);
+            Assert.True(a.Y >= 0 && a.Y + a.Height <= GameConstants.LogicalHeight);
+            for (var j = i + 1; j < trackBoxes.Count; j++)
+            {
+                var b = trackBoxes[j];
+                var separated = a.X + a.Width <= b.X || b.X + b.Width <= a.X || a.Y + a.Height <= b.Y || b.Y + b.Height <= a.Y;
+                Assert.True(separated);
+            }
         }
 
         // Đồng hồ ngày đóng băng khi mở Máy Phát Nhạc
         AdvanceSeconds(engine, 3.0);
         Assert.Equal(timeBefore, engine.Session.TimeRemaining, precision: 5);
 
-        // Chọn bản "Từng Ngày Yêu Em (Lofi)" -> lưu vào save
+        // Chọn bản có lời "Từng Ngày Yêu Em (Có lời)"
         ClickHitbox(engine, HitboxIds.MusicTrack(LofiMusicCatalog.TungNgayYeuEmId));
         Assert.Equal(LofiMusicCatalog.TungNgayYeuEmId, engine.Session.ActiveMusicTrackId);
+        Assert.True(LofiMusicCatalog.GetTrack(engine.Session.ActiveMusicTrackId).HasVocals);
+        Assert.True(engine.Session.IsMusicPlaying);
+
+        // Chuyển sang bản Lofi không lời "Sài Gòn Mưa Phùn (Lofi)" -> lưu vào save
+        ClickHitbox(engine, HitboxIds.MusicTrack(LofiMusicCatalog.SaigonRainId));
+        Assert.Equal(LofiMusicCatalog.SaigonRainId, engine.Session.ActiveMusicTrackId);
+        Assert.False(LofiMusicCatalog.GetTrack(engine.Session.ActiveMusicTrackId).HasVocals);
         Assert.True(engine.Session.IsMusicPlaying);
 
         // Bấm Tạm dừng nhạc nền -> chuyển sang false
@@ -530,10 +564,10 @@ public class NewShopExperienceTests
         ClickHitbox(engine, HitboxIds.CloseMusicPlayerButton);
         Assert.Equal(GameState.Playing, engine.State);
 
-        // Tải lại từ storage -> khôi phục đúng bản nhạc & trạng thái phát
+        // Tải lại từ storage -> khôi phục đúng bản nhạc Lofi không lời & trạng thái phát
         var reloaded = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
         ClickHitbox(reloaded, HitboxIds.ContinueButton);
-        Assert.Equal(LofiMusicCatalog.TungNgayYeuEmId, reloaded.Session.ActiveMusicTrackId);
+        Assert.Equal(LofiMusicCatalog.SaigonRainId, reloaded.Session.ActiveMusicTrackId);
         Assert.False(reloaded.Session.IsMusicPlaying);
     }
 
