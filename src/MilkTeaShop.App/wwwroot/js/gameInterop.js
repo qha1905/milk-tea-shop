@@ -234,25 +234,100 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     const stepFrame = exports.MilkTeaShop.App.Interop.GameInterop.StepFrame;
     const audio = createAudioPlayer();
 
-    let scale = 1;
+    let scaleX = 1;
+    let scaleY = 1;
     let dpr = 1;
+    let isForceLandscape = false;
+    let orientationLockAttempted = false;
+
+    function getViewportSize() {
+        const vv = window.visualViewport;
+        const w = vv ? vv.width : window.innerWidth;
+        const h = vv ? vv.height : window.innerHeight;
+        return {
+            width: Math.max(180, Math.round(w)),
+            height: Math.max(180, Math.round(h))
+        };
+    }
+
+    function isMobileContext(availW, availH) {
+        const minDim = Math.min(availW, availH);
+        const coarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+        const hasTouch = (navigator.maxTouchPoints || 0) > 0;
+        return minDim <= 900 && (coarsePointer || hasTouch || minDim <= 600);
+    }
+
+    function tryLockLandscapeOrientation() {
+        if (orientationLockAttempted) return;
+        const { width, height } = getViewportSize();
+        if (!isMobileContext(width, height)) return;
+        orientationLockAttempted = true;
+
+        try {
+            if (screen.orientation && typeof screen.orientation.lock === "function") {
+                const lockPromise = screen.orientation.lock("landscape");
+                if (lockPromise && typeof lockPromise.catch === "function") {
+                    lockPromise.catch(() => { /* Trình duyệt không hỗ trợ khóa ngoài fullscreen -> dùng fallback xoay CSS */ });
+                }
+            }
+        } catch {
+            // Bỏ qua nếu trình duyệt không hỗ trợ Screen Orientation API
+        }
+    }
 
     function resizeCanvas() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const availW = Math.max(320, window.innerWidth);
-        const availH = Math.max(180, window.innerHeight);
-        scale = Math.min(availW / logicalWidth, availH / logicalHeight);
+        const { width: availW, height: availH } = getViewportSize();
 
-        const cssWidth = Math.floor(logicalWidth * scale);
-        const cssHeight = Math.floor(logicalHeight * scale);
+        // Trên mobile đang cầm dọc -> tự động xoay 90° ghim màn hình ngang lấp đầy toàn màn hình
+        isForceLandscape = availH > availW && isMobileContext(availW, availH);
+
+        const landscapeW = isForceLandscape ? availH : availW;
+        const landscapeH = isForceLandscape ? availW : availH;
+
+        // Lấp đầy khung nhìn laptop & điện thoại; chỉ giới hạn trên màn hình siêu rộng (> 2.5:1) để không méo hình
+        const maxAspectRatio = 2.5;
+        const minAspectRatio = 1.25;
+        let cssWidth = landscapeW;
+        let cssHeight = landscapeH;
+        const currentRatio = cssWidth / cssHeight;
+
+        if (currentRatio > maxAspectRatio) {
+            cssWidth = Math.floor(cssHeight * maxAspectRatio);
+        } else if (currentRatio < minAspectRatio) {
+            cssHeight = Math.floor(cssWidth / minAspectRatio);
+        }
+
+        scaleX = cssWidth / logicalWidth;
+        scaleY = cssHeight / logicalHeight;
+
         canvas.style.width = `${cssWidth}px`;
         canvas.style.height = `${cssHeight}px`;
-        canvas.width = Math.round(cssWidth * dpr);
-        canvas.height = Math.round(cssHeight * dpr);
+
+        if (isForceLandscape) {
+            canvas.style.position = "fixed";
+            canvas.style.left = "50%";
+            canvas.style.top = "50%";
+            canvas.style.transformOrigin = "center center";
+            canvas.style.transform = "translate(-50%, -50%) rotate(90deg)";
+        } else {
+            canvas.style.position = "";
+            canvas.style.left = "";
+            canvas.style.top = "";
+            canvas.style.transformOrigin = "";
+            canvas.style.transform = "";
+        }
+
+        canvas.width = Math.max(1, Math.round(cssWidth * dpr));
+        canvas.height = Math.max(1, Math.round(cssHeight * dpr));
     }
 
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("orientationchange", resizeCanvas);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", resizeCanvas);
+    }
 
     const input = {
         x: 0,
@@ -265,8 +340,13 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     function updatePointerCoords(ev) {
         const rect = canvas.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return;
-        const normX = ((ev.clientX - rect.left) / rect.width) * logicalWidth;
-        const normY = ((ev.clientY - rect.top) / rect.height) * logicalHeight;
+
+        const u = (ev.clientX - rect.left) / rect.width;
+        const v = (ev.clientY - rect.top) / rect.height;
+
+        // Khi xoay 90° theo chiều kim đồng hồ: màn hình (u, v) ánh xạ ngược thành logic (v, 1 - u)
+        const normX = (isForceLandscape ? v : u) * logicalWidth;
+        const normY = (isForceLandscape ? (1 - u) : v) * logicalHeight;
         input.x = Math.max(0, Math.min(logicalWidth, normX));
         input.y = Math.max(0, Math.min(logicalHeight, normY));
     }
@@ -274,6 +354,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
     canvas.addEventListener("pointerdown", (ev) => {
         ev.preventDefault();
         audio.unlock();
+        tryLockLandscapeOrientation();
         updatePointerCoords(ev);
         input.isDown = true;
         input.justPressed = true;
@@ -322,7 +403,7 @@ export async function initGameCanvas(canvasId, logicalWidth, logicalHeight) {
         input.justReleased = false;
 
         const payload = JSON.parse(payloadJson);
-        ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+        ctx.setTransform(scaleX * dpr, 0, 0, scaleY * dpr, 0, 0);
         executeCommands(ctx, payload.commands || [], logicalWidth, logicalHeight);
 
         audio.setMuted(Boolean(payload.isMuted));
