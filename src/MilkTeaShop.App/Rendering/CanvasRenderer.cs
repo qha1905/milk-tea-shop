@@ -9,8 +9,20 @@ namespace MilkTeaShop.App.Rendering;
 public sealed class CanvasRenderer
 {
     private static readonly Hitbox NewGameHitbox = new(HitboxIds.NewGameButton, 500, 455, 280, 68);
+    private static readonly Hitbox NextDayHitbox = new(HitboxIds.NextDayButton, 898, 620, 350, 64);
 
     public IReadOnlyList<Hitbox> GetMenuHitboxes() => [NewGameHitbox];
+
+    public IReadOnlyList<Hitbox> GetShopHitboxes()
+    {
+        var hitboxes = new List<Hitbox>(UpgradeCatalog.AllUpgrades.Count + 1);
+        for (var i = 0; i < UpgradeCatalog.AllUpgrades.Count; i++)
+        {
+            hitboxes.Add(GetUpgradeButtonHitbox(i, UpgradeCatalog.AllUpgrades[i].Id));
+        }
+        hitboxes.Add(NextDayHitbox);
+        return hitboxes;
+    }
 
     public IReadOnlyList<Hitbox> GetPlayingHitboxes(GameSessionState session)
     {
@@ -37,6 +49,10 @@ public sealed class CanvasRenderer
         else if (state == GameState.Playing)
         {
             RenderPlaying(commands, hitboxes, session, input);
+        }
+        else if (state == GameState.Shop)
+        {
+            RenderShop(commands, hitboxes, session, input);
         }
 
         return new RenderBatch(commands, hitboxes, soundEvents);
@@ -116,8 +132,8 @@ public sealed class CanvasRenderer
     private static Hitbox GetSnackButtonHitbox(SnackDeviceType device, int index, string menuItemId)
     {
         var y = device == SnackDeviceType.Fryer ? 474.0 : 598.0;
-        var x = 682.0 + index * 136.0;
-        var width = device == SnackDeviceType.Fryer ? 130.0 : 164.0;
+        var x = 676.0 + index * 142.0;
+        var width = device == SnackDeviceType.Fryer ? 138.0 : 172.0;
         return new Hitbox(HitboxIds.SnackButton(menuItemId), x, y, width, 48);
     }
 
@@ -176,8 +192,8 @@ public sealed class CanvasRenderer
     private static Hitbox GetIngredientHitbox(string ingredientId, int col, int row)
     {
         var x = 44.0 + col * 128.0;
-        var y = 466.0 + row * 56.0;
-        return new Hitbox(HitboxIds.Ingredient(ingredientId), x, y, 118, 46);
+        var y = 456.0 + row * 43.0;
+        return new Hitbox(HitboxIds.Ingredient(ingredientId), x, y, 118, 38);
     }
 
     private static void RenderDrinkStation(
@@ -207,7 +223,7 @@ public sealed class CanvasRenderer
         for (var col = 0; col < groups.Length; col++)
         {
             var colX = 44.0 + col * 128.0;
-            commands.Add(RenderCommand.DrawText(groupTitles[col], colX + 59, 448, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
+            commands.Add(RenderCommand.DrawText(groupTitles[col], colX + 59, 440, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "center", "middle"));
 
             var items = MenuCatalog.GetIngredientsForGroup(groups[col], session.UnlockedMenuItemIds);
             for (var row = 0; row < items.Count; row++)
@@ -228,8 +244,8 @@ public sealed class CanvasRenderer
                 var fill = isSelected ? "#FDE2B8" : isHovered ? "#FAF0E4" : "#FFF8EE";
                 var stroke = isSelected ? "#E07A5F" : "#D7BEA8";
                 commands.Add(RenderCommand.DrawRoundRect(box.X, box.Y, box.Width, box.Height, 10, fill, stroke, isSelected ? 2.5 : 1.5));
-                commands.Add(RenderCommand.DrawCircle(box.X + 18, box.Y + box.Height / 2, 9, ing.Color, ing.AccentColor, 1.5));
-                commands.Add(RenderCommand.DrawText(ing.Name, box.X + 34, box.Y + box.Height / 2, "600 13px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
+                commands.Add(RenderCommand.DrawCircle(box.X + 16, box.Y + box.Height / 2, 8, ing.Color, ing.AccentColor, 1.5));
+                commands.Add(RenderCommand.DrawText(ing.Name, box.X + 31, box.Y + box.Height / 2, "600 12.5px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
             }
         }
     }
@@ -366,8 +382,8 @@ public sealed class CanvasRenderer
         string progressFill)
     {
         var device = station.GetDevice(deviceType);
-        commands.Add(RenderCommand.DrawRoundRect(670, boxY, 288, 112, 12, "#FAF3EA", "#DEC3A8", 1.5));
-        commands.Add(RenderCommand.DrawText(title, 684, boxY + 16, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
+        commands.Add(RenderCommand.DrawRoundRect(666, boxY, 298, 112, 12, "#FAF3EA", "#DEC3A8", 1.5));
+        commands.Add(RenderCommand.DrawText(title, 680, boxY + 16, "700 14px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "left", "middle"));
 
         var snacks = MenuCatalog.GetUnlockedSnacksForDevice(deviceType, session.UnlockedMenuItemIds);
         var disabled = device.IsCooking || station.IsTrayCapacityBlocked;
@@ -382,14 +398,17 @@ public sealed class CanvasRenderer
             var fill = disabled ? "#E8DFD5" : hovered ? "#FDE2B8" : "#FFF8EE";
             var stroke = disabled ? "#B9A99A" : "#D98E1F";
             commands.Add(RenderCommand.DrawRoundRect(box.X, box.Y, box.Width, box.Height, 10, fill, stroke, 1.8));
-            RenderMiniSnackIcon(commands, box.X + 22, box.Y + box.Height / 2 + 2, menu, 0.58);
-            commands.Add(RenderCommand.DrawText(menu.Name, box.X + 44, box.Y + 17, "700 11px 'Segoe UI', 'Nunito', sans-serif", disabled ? "#8C7B6E" : "#5C3D2E", "left", "middle"));
-            commands.Add(RenderCommand.DrawText($"${menu.Price}", box.X + 44, box.Y + 34, "700 11px 'Segoe UI', 'Nunito', sans-serif", disabled ? "#9B8B7E" : "#4D8B52", "left", "middle"));
+            RenderMiniSnackIcon(commands, box.X + 18, box.Y + box.Height / 2 + 2, menu, 0.50);
+            var labelFont = deviceType == SnackDeviceType.Fryer
+                ? "700 10px 'Segoe UI', 'Nunito', sans-serif"
+                : "700 11px 'Segoe UI', 'Nunito', sans-serif";
+            commands.Add(RenderCommand.DrawText(menu.Name, box.X + 34, box.Y + 17, labelFont, disabled ? "#8C7B6E" : "#5C3D2E", "left", "middle"));
+            commands.Add(RenderCommand.DrawText($"${menu.Price}", box.X + 34, box.Y + 34, "700 11px 'Segoe UI', 'Nunito', sans-serif", disabled ? "#9B8B7E" : "#4D8B52", "left", "middle"));
         }
 
-        var barX = 682.0;
+        var barX = 678.0;
         var barY = boxY + 86;
-        var barW = 264.0;
+        var barW = 274.0;
         commands.Add(RenderCommand.DrawRoundRect(barX, barY, barW, 18, 8, "#EFE4D8", "#C8A98E", 1.5));
 
         if (device.IsCooking)
@@ -428,7 +447,12 @@ public sealed class CanvasRenderer
                 {
                     RenderMiniMenuItemIcon(commands, slotBox.X + slotBox.Width / 2, slotBox.Y + 46, menu!, 1.0);
                 }
-                var shortLabel = menu!.Id == MenuCatalog.SnackFriedFishBallsId ? "Cá viên" : "Bánh tráng";
+                var shortLabel = menu!.Id switch
+                {
+                    MenuCatalog.SnackFriedFishBallsId => "Cá viên",
+                    MenuCatalog.SnackCheeseFriesId => "Khoai lắc",
+                    _ => "Bánh tráng"
+                };
                 commands.Add(RenderCommand.DrawText(shortLabel, slotBox.X + slotBox.Width / 2, slotBox.Y + 86, "700 11px 'Segoe UI', 'Nunito', sans-serif", "#5C3D2E", "center", "middle"));
                 commands.Add(RenderCommand.DrawText($"${menu.Price}", slotBox.X + slotBox.Width / 2, slotBox.Y + 106, "700 12px 'Segoe UI', 'Nunito', sans-serif", "#4D8B52", "center", "middle"));
             }
@@ -680,6 +704,19 @@ public sealed class CanvasRenderer
             return;
         }
 
+        if (menu.Id == MenuCatalog.SnackCheeseFriesId)
+        {
+            // Hộp đỏ đựng các thanh khoai tây chiên vàng giòn rắc bột phô mai
+            commands.Add(RenderCommand.DrawRoundRect(cx - 11 * scale, cy - 16 * scale, 5 * scale, 22 * scale, 2 * scale, menu.PrimaryColor, "#B87D14", 1.2));
+            commands.Add(RenderCommand.DrawRoundRect(cx - 4 * scale, cy - 20 * scale, 5 * scale, 26 * scale, 2 * scale, menu.PrimaryColor, "#B87D14", 1.2));
+            commands.Add(RenderCommand.DrawRoundRect(cx + 3 * scale, cy - 17 * scale, 5 * scale, 23 * scale, 2 * scale, menu.PrimaryColor, "#B87D14", 1.2));
+            commands.Add(RenderCommand.DrawRoundRect(cx + 9 * scale, cy - 13 * scale, 4.5 * scale, 19 * scale, 2 * scale, menu.PrimaryColor, "#B87D14", 1.2));
+            commands.Add(RenderCommand.DrawRoundRect(cx - 14 * scale, cy - 2 * scale, 28 * scale, 18 * scale, 5 * scale, menu.AccentColor, "#5C3D2E", 1.4));
+            commands.Add(RenderCommand.DrawCircle(cx - 4 * scale, cy - 12 * scale, 2 * scale, "#FFE5A3"));
+            commands.Add(RenderCommand.DrawCircle(cx + 5 * scale, cy - 10 * scale, 2 * scale, "#FFE5A3"));
+            return;
+        }
+
         // Bánh tráng trộn: tô trộn với sợi bánh tráng, rau răm & trứng cút/sa tế
         commands.Add(RenderCommand.DrawRoundRect(
             cx - 15 * scale, cy - 12 * scale,
@@ -749,6 +786,232 @@ public sealed class CanvasRenderer
             "#FFF8EE",
             "center",
             "middle"));
+    }
+
+    private static void RenderShop(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input)
+    {
+        commands.Add(RenderCommand.DrawGradientRect(0, 64, GameConstants.LogicalWidth, GameConstants.LogicalHeight - 64, "#FFF6E9", "#F7DFC2"));
+        RenderHud(commands, session);
+
+        RenderDaySummaryPanel(commands, session);
+        RenderShopUpgrades(commands, hitboxes, session, input);
+
+        // Thanh trạng thái dưới cùng & nút Bắt đầu ngày tiếp theo
+        commands.Add(RenderCommand.DrawRoundRect(32, 620, 840, 64, 16, "#FFFDF9", "#DEC3A8", 2));
+        commands.Add(RenderCommand.DrawText(
+            $"Thực đơn đang mở: {session.UnlockedMenuItemIds.Count}/{MenuCatalog.AllMenuItems.Count} món • Sẵn sàng nâng cấp cho ngày mới",
+            60,
+            652,
+            "600 16px 'Segoe UI', 'Nunito', sans-serif",
+            "#5C3D2E",
+            "left",
+            "middle"));
+
+        var nextHovered = NextDayHitbox.Contains(input.PointerX, input.PointerY);
+        var nextFill = nextHovered ? "#68B66D" : "#7BC47F";
+        var nextY = nextHovered && input.IsPointerDown ? NextDayHitbox.Y + 2 : NextDayHitbox.Y;
+        commands.Add(RenderCommand.DrawRoundRect(NextDayHitbox.X, nextY + 4, NextDayHitbox.Width, NextDayHitbox.Height, 16, "#4D8B52"));
+        commands.Add(RenderCommand.DrawRoundRect(NextDayHitbox.X, nextY, NextDayHitbox.Width, NextDayHitbox.Height, 16, nextFill, "#4D8B52", 2));
+        commands.Add(RenderCommand.DrawText(
+            "Bắt đầu ngày tiếp theo",
+            NextDayHitbox.X + NextDayHitbox.Width / 2,
+            nextY + NextDayHitbox.Height / 2,
+            "700 22px 'Segoe UI', 'Nunito', sans-serif",
+            "#FFFFFF",
+            "center",
+            "middle"));
+        hitboxes.Add(NextDayHitbox);
+    }
+
+    private static void RenderDaySummaryPanel(List<RenderCommand> commands, GameSessionState session)
+    {
+        commands.Add(RenderCommand.DrawRoundRect(32, 84, 310, 516, 20, "#FFFDF9", "#DEC3A8", 2.5));
+        commands.Add(RenderCommand.DrawRoundRect(32, 84, 310, 64, 20, "#F4DFC8", "#DEC3A8", 2));
+        commands.Add(RenderCommand.DrawText(
+            $"Tổng kết Ngày {session.Day}",
+            187,
+            116,
+            "700 22px 'Segoe UI', 'Nunito', sans-serif",
+            "#5C3D2E",
+            "center",
+            "middle"));
+
+        RenderSummaryStatCard(commands, 52, 172, "Doanh thu ngày (gồm Tip)", $"${session.DayRevenue}", "#4D8B52", "#EDF7EE");
+        RenderSummaryStatCard(commands, 52, 276, "Khách phục vụ thành công", $"{session.CustomersServed}", "#5C3D2E", "#FAF3EA");
+        RenderSummaryStatCard(commands, 52, 380, "Khách bỏ đi", $"{session.CustomersLost}", session.CustomersLost > 0 ? "#C0392B" : "#5C3D2E", "#FDF2F0");
+
+        var repHint = session.Reputation < session.MaxReputation
+            ? "Sang ngày mới: hồi +1 Tim uy tín"
+            : "Uy tín đang ở mức tối đa (5/5)";
+        commands.Add(RenderCommand.DrawRoundRect(52, 496, 270, 76, 14, "#FFF6E9", "#E5C6A8", 1.5));
+        commands.Add(RenderCommand.DrawText(
+            repHint,
+            187,
+            534,
+            "600 14px 'Segoe UI', 'Nunito', sans-serif",
+            "#8C6249",
+            "center",
+            "middle"));
+    }
+
+    private static void RenderSummaryStatCard(
+        List<RenderCommand> commands,
+        double x,
+        double y,
+        string label,
+        string value,
+        string valueColor,
+        string fill)
+    {
+        commands.Add(RenderCommand.DrawRoundRect(x, y, 270, 86, 14, fill, "#E5C6A8", 1.5));
+        commands.Add(RenderCommand.DrawText(label, x + 16, y + 26, "600 13px 'Segoe UI', 'Nunito', sans-serif", "#8C6249", "left", "middle"));
+        commands.Add(RenderCommand.DrawText(value, x + 16, y + 58, "700 26px 'Segoe UI', 'Nunito', sans-serif", valueColor, "left", "middle"));
+    }
+
+    private static (double X, double Y, double Width, double Height) GetUpgradeCardBounds(int index)
+    {
+        if (index < 3)
+        {
+            return (366 + index * 301, 140, 280, 216);
+        }
+
+        var secondRowIndex = index - 3;
+        return (366 + secondRowIndex * 452, 376, 430, 216);
+    }
+
+    private static Hitbox GetUpgradeButtonHitbox(int index, string upgradeId)
+    {
+        var (cardX, cardY, cardWidth, cardHeight) = GetUpgradeCardBounds(index);
+        return new Hitbox(HitboxIds.UpgradeButton(upgradeId), cardX + 16, cardY + cardHeight - 58, cardWidth - 32, 42);
+    }
+
+    private static void RenderShopUpgrades(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input)
+    {
+        commands.Add(RenderCommand.DrawRoundRect(366, 84, 882, 42, 14, "#FFFDF9", "#DEC3A8", 2));
+        commands.Add(RenderCommand.DrawText(
+            "Cửa Hàng Nâng Cấp & Mở Khóa Thực Đơn",
+            386,
+            105,
+            "700 18px 'Segoe UI', 'Nunito', sans-serif",
+            "#5C3D2E",
+            "left",
+            "middle"));
+        commands.Add(RenderCommand.DrawText(
+            $"Tiền hiện có: ${session.Money}",
+            1228,
+            105,
+            "700 17px 'Segoe UI', 'Nunito', sans-serif",
+            "#4D8B52",
+            "right",
+            "middle"));
+
+        for (var i = 0; i < UpgradeCatalog.AllUpgrades.Count; i++)
+        {
+            RenderUpgradeCard(commands, hitboxes, session, input, i, UpgradeCatalog.AllUpgrades[i]);
+        }
+    }
+
+    private static void RenderUpgradeCard(
+        List<RenderCommand> commands,
+        List<Hitbox> hitboxes,
+        GameSessionState session,
+        InputState input,
+        int index,
+        UpgradeDefinition upgrade)
+    {
+        var (cardX, cardY, cardW, cardH) = GetUpgradeCardBounds(index);
+        var level = UpgradeCatalog.GetCurrentLevel(session, upgrade);
+        var nextPrice = UpgradeCatalog.GetNextPrice(session, upgrade);
+        var isMaxed = nextPrice is null;
+        var canAfford = nextPrice is not null && session.Money >= nextPrice.Value;
+
+        commands.Add(RenderCommand.DrawRoundRect(cardX, cardY, cardW, cardH, 18, "#FFFDF9", isMaxed ? "#81B29A" : "#DEC3A8", 2));
+        commands.Add(RenderCommand.DrawCircle(cardX + 26, cardY + 30, 11, upgrade.AccentColor, "#5C3D2E", 1.5));
+        commands.Add(RenderCommand.DrawText(
+            upgrade.Name,
+            cardX + 46,
+            cardY + 30,
+            "700 14px 'Segoe UI', 'Nunito', sans-serif",
+            "#5C3D2E",
+            "left",
+            "middle"));
+
+        commands.Add(RenderCommand.DrawRoundRect(cardX + 16, cardY + 54, 88, 26, 10, "#FAF3EA", "#DEC3A8", 1.2));
+        commands.Add(RenderCommand.DrawText(
+            $"Cấp {level}/{upgrade.MaxLevel}",
+            cardX + 60,
+            cardY + 67,
+            "700 12px 'Segoe UI', 'Nunito', sans-serif",
+            "#8C6249",
+            "center",
+            "middle"));
+
+        commands.Add(RenderCommand.DrawText(
+            upgrade.EffectDescription,
+            cardX + 16,
+            cardY + 106,
+            "500 12px 'Segoe UI', 'Nunito', sans-serif",
+            "#6E4F3D",
+            "left",
+            "middle"));
+
+        var buttonBox = GetUpgradeButtonHitbox(index, upgrade.Id);
+        hitboxes.Add(buttonBox);
+
+        var (btnText, btnFill, btnStroke, btnTextColor) = ResolveUpgradeButtonStyle(
+            upgrade,
+            nextPrice,
+            canAfford,
+            buttonBox.Contains(input.PointerX, input.PointerY));
+
+        commands.Add(RenderCommand.DrawRoundRect(buttonBox.X, buttonBox.Y, buttonBox.Width, buttonBox.Height, 12, btnFill, btnStroke, 1.8));
+        commands.Add(RenderCommand.DrawText(
+            btnText,
+            buttonBox.X + buttonBox.Width / 2,
+            buttonBox.Y + buttonBox.Height / 2,
+            "700 14px 'Segoe UI', 'Nunito', sans-serif",
+            btnTextColor,
+            "center",
+            "middle"));
+    }
+
+    private static (string Text, string Fill, string Stroke, string TextColor) ResolveUpgradeButtonStyle(
+        UpgradeDefinition upgrade,
+        int? nextPrice,
+        bool canAfford,
+        bool hovered)
+    {
+        if (nextPrice is null)
+        {
+            return (
+                upgrade.IsMenuUnlock ? "Đã mở khóa" : "Đã tối đa",
+                "#E3EDE4",
+                "#81B29A",
+                "#3B6E4C");
+        }
+
+        if (canAfford)
+        {
+            return (
+                $"Mua • ${nextPrice.Value}",
+                hovered ? "#68B66D" : "#7BC47F",
+                "#4D8B52",
+                "#FFFFFF");
+        }
+
+        return (
+            $"Không đủ tiền (${nextPrice.Value})",
+            "#EFE6DC",
+            "#C8B8A8",
+            "#8C7B6E");
     }
 
     private static void RenderMenu(List<RenderCommand> commands, List<Hitbox> hitboxes, InputState input)
