@@ -248,8 +248,8 @@ public sealed partial class CanvasRenderer
         // Hàng chọn Size S / M / L
         ctx.Draw(RenderCommand.DrawText("Size:", 236, 314, UiFont("700 14px"), "#8C6249", "left", "middle"));
         RenderDemoSimpleButton(ctx, 286, 298, 96, 32, "S (Nhỏ)", !sizeMSelected);
-        RenderDemoSimpleButton(ctx, 394, 298, 108, 32, "M (+$4)", sizeMSelected);
-        RenderDemoSimpleButton(ctx, 514, 298, 108, 32, "L (+$8)", false);
+        RenderDemoSimpleButton(ctx, 394, 298, 108, 32, "M (+4k)", sizeMSelected);
+        RenderDemoSimpleButton(ctx, 514, 298, 108, 32, "L (+8k)", false);
 
         // Nút Pha/Lắc & thanh tiến trình
         var brewFill = isBrewing ? "#68B66D" : "#7BC47F";
@@ -270,7 +270,7 @@ public sealed partial class CanvasRenderer
         {
             RenderMiniDrinkIcon(ctx, 828, 328, milkTea, 1.08);
             RenderDrinkSizeBadge(ctx, 862, 292, DrinkSize.Medium, 12);
-            ctx.Draw(RenderCommand.DrawText("Size M • $24", 828, 394, UiFont("700 12px"), "#4D8B52", "center", "middle"));
+            ctx.Draw(RenderCommand.DrawText("Size M • 24k", 828, 394, UiFont("700 12px"), "#4D8B52", "center", "middle"));
         }
         else
         {
@@ -292,10 +292,10 @@ public sealed partial class CanvasRenderer
         return t < 2.6
             ? "1) Bấm chọn đủ 3 nguyên liệu: Cốt trà + Pha nền + Topping (không ép thứ tự)."
             : t < 3.6
-                ? "2) Chọn đúng Size nước khách yêu cầu: S (Nhỏ), M (+$4) hoặc L (+$8)."
+                ? "2) Chọn đúng Size nước khách yêu cầu: S (Nhỏ), M (+4k) hoặc L (+8k)."
                 : t < 5.1
                     ? "3) Bấm Pha/Lắc — máy pha chạy thanh tiến trình rồi tự đặt lên Quầy ly."
-                    : "4) Ly Trà sữa Size M ($24) đã sẵn sàng trên Quầy ly để giao tới bàn!";
+                    : "4) Ly Trà sữa Size M (24.000đ) đã sẵn sàng trên Quầy ly để giao tới bàn!";
     }
 
     private static string RenderVideoScenarioSnackStation(RenderContext ctx, double t)
@@ -314,13 +314,13 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRoundRect(220, 224, 326, 102, 12, "#FAF3EA", "#DEC3A8", 1.8));
         ctx.Draw(RenderCommand.DrawText("Bếp Chiên", 236, 244, UiFont("700 14px"), "#5C3D2E", "left", "middle"));
         ctx.Draw(RenderCommand.DrawRoundRect(236, 258, 174, 32, 9, fryerStarted && !fryerDone ? "#E8DFD5" : "#FFF8EE", "#D98E1F", 1.6));
-        ctx.Draw(RenderCommand.DrawText("Cá viên chiên • $18", 323, 274, UiFont("700 12px"), "#5C3D2E", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText("Cá viên chiên • 18k", 323, 274, UiFont("700 12px"), "#5C3D2E", "center", "middle"));
         RenderProgressBar(ctx, 236, 298, 294, 18, fryerDone ? 0 : fryerProgress, "#F4B942", label: fryerStarted && !fryerDone ? "Đang chiên..." : "Sẵn sàng");
 
         ctx.Draw(RenderCommand.DrawRoundRect(220, 340, 326, 102, 12, "#FAF3EA", "#DEC3A8", 1.8));
         ctx.Draw(RenderCommand.DrawText("Quầy Trộn", 236, 360, UiFont("700 14px"), "#5C3D2E", "left", "middle"));
         ctx.Draw(RenderCommand.DrawRoundRect(236, 374, 174, 32, 9, mixerStarted && !mixerDone ? "#E8DFD5" : "#FFF8EE", "#7BC47F", 1.6));
-        ctx.Draw(RenderCommand.DrawText("Bánh tráng trộn • $20", 323, 390, UiFont("700 12px"), "#5C3D2E", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText("Bánh tráng trộn • 20k", 323, 390, UiFont("700 12px"), "#5C3D2E", "center", "middle"));
         RenderProgressBar(ctx, 236, 414, 294, 18, mixerDone ? 0 : mixerProgress, "#7BC47F", label: mixerStarted && !mixerDone ? "Đang trộn..." : "Sẵn sàng");
 
         // Nhân viên đứng bếp & Khay giữ nóng bên phải
@@ -338,13 +338,13 @@ public sealed partial class CanvasRenderer
             {
                 RenderMiniSnackIcon(ctx, sx + 46, 328, fishBalls, 1.0);
                 ctx.Draw(RenderCommand.DrawText("Cá viên", sx + 46, 374, UiFont("700 11.5px"), "#5C3D2E", "center", "middle"));
-                ctx.Draw(RenderCommand.DrawText("$18", sx + 46, 394, UiFont("700 12px"), "#4D8B52", "center", "middle"));
+                ctx.Draw(RenderCommand.DrawText("18k", sx + 46, 394, UiFont("700 12px"), "#4D8B52", "center", "middle"));
             }
             else if (i == 1 && mixerDone)
             {
                 RenderMiniSnackIcon(ctx, sx + 46, 328, ricePaper, 1.0);
                 ctx.Draw(RenderCommand.DrawText("Bánh tráng", sx + 46, 374, UiFont("700 11.5px"), "#5C3D2E", "center", "middle"));
-                ctx.Draw(RenderCommand.DrawText("$20", sx + 46, 394, UiFont("700 12px"), "#4D8B52", "center", "middle"));
+                ctx.Draw(RenderCommand.DrawText("20k", sx + 46, 394, UiFont("700 12px"), "#4D8B52", "center", "middle"));
             }
             else
             {
@@ -368,80 +368,83 @@ public sealed partial class CanvasRenderer
     private static string RenderVideoScenarioDeliverAndTip(RenderContext ctx, double t)
     {
         var milkTea = MenuCatalog.GetMenuItem(MenuCatalog.DrinkPearlMilkTeaId);
-        var peachTea = MenuCatalog.GetMenuItem(MenuCatalog.DrinkPeachTeaId);
-        var delivered = t >= 2.8;
-        var trashed = t >= 5.2;
+        var delivered = t >= 2.4;
+        var drawerOpen = t >= 3.4;
 
         // Quầy ly bên trái
-        ctx.Draw(RenderCommand.DrawRoundRect(224, 240, 224, 188, 14, "#FAF3EA", "#DEC3A8", 1.8));
-        ctx.Draw(RenderCommand.DrawText("Quầy ly", 336, 260, UiFont("700 13px"), "#8C6249", "center", "middle"));
-        ctx.Draw(RenderCommand.DrawRoundRect(242, 278, 86, 132, 10, "#FFF8EE", !delivered ? "#E07A5F" : "#D7BEA8", 2));
-        ctx.Draw(RenderCommand.DrawRoundRect(342, 278, 86, 132, 10, "#FFF8EE", "#D7BEA8", 1.6));
-
+        ctx.Draw(RenderCommand.DrawRoundRect(224, 240, 150, 188, 14, "#FAF3EA", "#DEC3A8", 1.8));
+        ctx.Draw(RenderCommand.DrawText("Quầy ly", 299, 260, UiFont("700 13px"), "#8C6249", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawRoundRect(256, 278, 86, 132, 10, "#FFF8EE", !delivered ? "#E07A5F" : "#D7BEA8", 2));
         if (!delivered && t < 0.8)
         {
-            RenderMiniDrinkIcon(ctx, 285, 336, milkTea, 1.0);
-            RenderDrinkSizeBadge(ctx, 312, 298, DrinkSize.Medium, 11);
-        }
-        if (!trashed && t < 4.0)
-        {
-            RenderMiniDrinkIcon(ctx, 385, 336, peachTea, 0.9);
-            RenderDrinkSizeBadge(ctx, 412, 298, DrinkSize.Small, 10);
+            RenderMiniDrinkIcon(ctx, 299, 336, milkTea, 1.0);
+            RenderDrinkSizeBadge(ctx, 326, 298, DrinkSize.Medium, 11);
         }
 
         // Bàn 2 có khách chờ ở giữa
-        RenderDemoMiniTable(ctx, 646, 386, "Bàn 2");
-        if (!delivered || t < 3.6)
+        RenderDemoMiniTable(ctx, 520, 386, "Bàn 2");
+        RenderDemoMiniCustomer(ctx, 520, 336);
+        if (!delivered)
         {
-            RenderDemoMiniCustomer(ctx, 646, 336);
-            ctx.Draw(RenderCommand.DrawRoundRect(600, 224, 92, 56, 12, "#FFFFFF", "#C8A98E", 1.8));
-            RenderMiniDrinkIcon(ctx, 646, 254, milkTea, 0.58);
-            RenderDrinkSizeBadge(ctx, 626, 238, DrinkSize.Medium, 9);
-            RenderProgressBar(ctx, 600, 286, 92, 10, 0.82, "#4CAF50", trackRadius: 5, padding: 1);
-            if (delivered)
-            {
-                ctx.Draw(RenderCommand.DrawCircle(664, 240, 10, "#4CAF50", "#FFFFFF", 1.6));
-                ctx.Draw(RenderCommand.DrawText("✓", 664, 241, UiFont("700 13px"), "#FFFFFF", "center", "middle"));
-            }
+            ctx.Draw(RenderCommand.DrawRoundRect(474, 224, 92, 56, 12, "#FFFFFF", "#C8A98E", 1.8));
+            RenderMiniDrinkIcon(ctx, 520, 254, milkTea, 0.58);
+            RenderDrinkSizeBadge(ctx, 500, 238, DrinkSize.Medium, 9);
+            RenderProgressBar(ctx, 474, 286, 92, 10, 0.82, "#4CAF50", trackRadius: 5, padding: 1);
+        }
+        else
+        {
+            ctx.Draw(RenderCommand.DrawRoundRect(460, 224, 120, 58, 12, "#FFFDF5", "#E69138", 2.2));
+            ctx.Draw(RenderCommand.DrawText("Tính tiền!", 520, 241, UiFont("700 11.5px"), "#C85A32", "center", "middle"));
+            ctx.Draw(RenderCommand.DrawText("Đưa 50k • Thối 26k", 520, 263, UiFont("700 10.5px"), "#5C3D2E", "center", "middle"));
         }
 
-        if (delivered && t < 4.2)
+        // Tủ tiền thối mini bên phải
+        ctx.Draw(RenderCommand.DrawRoundRect(682, 224, 376, 214, 14, drawerOpen ? "#7A523E" : "#FAF3EA", drawerOpen ? "#4A2E20" : "#DEC3A8", 2));
+        ctx.Draw(RenderCommand.DrawText(
+            "TỦ TIỀN THỐI (1k • 2k • 5k • 10k • 20k)",
+            870, 248,
+            UiFont("700 12px"),
+            drawerOpen ? "#FDE2B8" : "#8C6249",
+            "center",
+            "middle"));
+        string[] bills = ["1k", "2k", "5k", "10k", "20k"];
+        string[] fills = ["#EFE3C2", "#E5E7EB", "#D6E9FA", "#FCE8C8", "#D3F0F4"];
+        for (var i = 0; i < bills.Length; i++)
         {
-            var lift = (t - 2.8) * 28;
-            ctx.Draw(RenderCommand.DrawText("+$30 (gồm Tip +25%!)", 646, 214 - lift * 0.4, UiFont("700 20px"), "#4D8B52", "center", "middle"));
+            var bx = 696 + i * 71;
+            var picked = drawerOpen && (i == 4 || (t >= 4.1 && i == 2) || (t >= 4.7 && i == 0));
+            ctx.Draw(RenderCommand.DrawRoundRect(bx, 272, 62, 92, 8, fills[i], picked ? "#E05A47" : "#5C3D2E", picked ? 2.6 : 1.5));
+            ctx.Draw(RenderCommand.DrawText(bills[i], bx + 31, 318, UiFont("700 16px"), "#3E271D", "center", "middle"));
         }
 
-        // Thùng rác bên phải
-        ctx.Draw(RenderCommand.DrawRoundRect(862, 298, 178, 110, 14, t is >= 4.2 and < 5.3 ? "#FADBD8" : "#F9EFEA", "#C8A98E", 2));
-        ctx.Draw(RenderCommand.DrawText("Thùng rác", 951, 354, UiFont("700 16px"), "#8C3B2E", "center", "middle"));
-
-        // Hoạt ảnh kéo ly 1 -> Bàn 2 (t = 0.8..2.8)
-        if (t is >= 0.8 and < 2.8)
+        if (drawerOpen)
         {
-            var p = EaseInOutCubic((t - 0.8) / 2.0);
-            var dx = 285 + (646 - 285) * p;
-            var dy = 336 + (320 - 336) * p - Math.Sin(p * Math.PI) * 56;
+            var chosen = t >= 4.7 ? "26.000đ ✓ (+30.000đ gồm Tip!)" : t >= 4.1 ? "Đang chọn: 25.000đ / 26.000đ" : "Đang chọn: 20.000đ / 26.000đ";
+            ctx.Draw(RenderCommand.DrawRoundRect(700, 382, 340, 40, 10, t >= 4.7 ? "#E8F5E9" : "#FFF8EE", "#4D8B52", 1.6));
+            ctx.Draw(RenderCommand.DrawText(chosen, 870, 402, UiFont("700 13px"), "#2E7D32", "center", "middle"));
+        }
+
+        // Hoạt ảnh kéo ly 1 -> Bàn 2 (t = 0.8..2.4)
+        if (t is >= 0.8 and < 2.4)
+        {
+            var p = EaseInOutCubic((t - 0.8) / 1.6);
+            var dx = 299 + (520 - 299) * p;
+            var dy = 336 + (320 - 336) * p - Math.Sin(p * Math.PI) * 52;
             ctx.Draw(RenderCommand.DrawCircle(dx, dy, 28, "#FFFDF9", "#E07A5F", 2, 0.92));
             RenderMiniDrinkIcon(ctx, dx, dy + 3, milkTea, 1.0);
             RenderDrinkSizeBadge(ctx, dx + 18, dy - 16, DrinkSize.Medium, 10);
             RenderDemoPointer(ctx, dx + 10, dy + 14, true);
         }
-        // Hoạt ảnh kéo ly dư -> Thùng rác (t = 4.0..5.2)
-        else if (t is >= 4.0 and < 5.2)
+        else if (t is >= 2.7 and < 3.4)
         {
-            var p = EaseInOutCubic((t - 4.0) / 1.2);
-            var dx = 385 + (951 - 385) * p;
-            var dy = 336 + (350 - 336) * p - Math.Sin(p * Math.PI) * 44;
-            ctx.Draw(RenderCommand.DrawCircle(dx, dy, 26, "#FFFDF9", "#E05A47", 2, 0.92));
-            RenderMiniDrinkIcon(ctx, dx, dy + 3, peachTea, 0.9);
-            RenderDemoPointer(ctx, dx + 10, dy + 14, true);
+            RenderDemoPointer(ctx, 520, 260, t > 3.1);
         }
 
-        return t < 2.8
-            ? "1) Click chọn rồi click Bàn khách — hoặc nhấn giữ kéo-thả trực tiếp tới Bàn 2!"
-            : t < 4.0
-                ? "2) Giao đúng món & đúng Size lúc kiên nhẫn Xanh (≥60%) nhận ngay +25% Tip!"
-                : "3) Nếu lỡ làm thừa hoặc sai size, kéo món thả vào Thùng rác để giải phóng chỗ trống.";
+        return t < 2.4
+            ? "1) Click chọn hoặc kéo-thả ly đúng Size tới Bàn khách."
+            : t < 3.4
+                ? "2) Khách dùng món xong sẽ gọi Tính tiền! Bấm vào Bàn khách để nhận tiền."
+                : "3) Nếu khách đưa dư, mở Tủ Tiền chọn mệnh giá (1k–20k) thối đúng và nhận +25% Tip!";
     }
 
     private static void RenderDemoMiniStaff(RenderContext ctx, double cx, double cy, bool isChef, bool busy)

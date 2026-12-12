@@ -77,9 +77,15 @@ public sealed partial class CanvasRenderer
             var (cx, cy) = ResolveCustomerPosition(customer, tableX);
             RenderCustomerAvatar(ctx, cx, cy, customer);
 
-            if (customer.Phase == CustomerPhase.OrderingAtCounter)
+            // Khách vào là hiển thị ngay món trên đầu khách (xuyên suốt từ quầy thu ngân tới bàn)
+            if (!customer.IsWaitingToPay)
             {
-                RenderOrderingCounterSpeechBubble(ctx, cx, cy - 68, customer);
+                var bubbleY = Math.Max(114.0, cy - 118.0);
+                RenderOrderBubble(ctx, cx, bubbleY, customer);
+                if (customer.Phase == CustomerPhase.SeatedWaiting)
+                {
+                    RenderPatienceBar(ctx, cx - 50, bubbleY + 42.0, 100.0, 11.0, customer);
+                }
             }
         }
 
@@ -94,15 +100,15 @@ public sealed partial class CanvasRenderer
             var tableX = GetTableCenterX(i);
             var customer = slots[i];
             var isHighlighted = customer is not null
-                && (ctx.Session.ServingInteraction.SelectedSlot is not null || ctx.Session.ServingInteraction.IsDragging)
+                && ((ctx.Session.ServingInteraction.SelectedSlot is not null || ctx.Session.ServingInteraction.IsDragging)
+                    || customer.IsWaitingToPay)
                 && ctx.IsHovered(GetCustomerSlotHitbox(i));
 
             RenderTableForeground(ctx, tableX, i + 1, customer, isHighlighted);
 
-            if (customer is not null && customer.Phase is CustomerPhase.WalkingToTable or CustomerPhase.SeatedWaiting)
+            if (customer is { IsWaitingToPay: true })
             {
-                RenderOrderBubble(ctx, tableX, 122.0, customer);
-                RenderPatienceBar(ctx, tableX - 50, 168.0, 100.0, 11.0, customer);
+                RenderPaymentBubble(ctx, tableX, 120.0, customer, ctx.Session.ElapsedVisualTime);
             }
         }
     }
@@ -158,8 +164,8 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRoundRect(cx - 32, 332, 64, 9, 4, "#7C4D2B", "#5C3D2E", 1.4));
 
         // Mặt bàn gỗ
-        var tableStroke = isHighlighted ? "#E07A5F" : "#7C4D2B";
-        var tableStrokeWidth = isHighlighted ? 3.2 : 2.0;
+        var tableStroke = isHighlighted ? "#E07A5F" : customer is { IsWaitingToPay: true } ? "#4D8B52" : "#7C4D2B";
+        var tableStrokeWidth = isHighlighted || customer is { IsWaitingToPay: true } ? 3.0 : 2.0;
         ctx.Draw(RenderCommand.DrawRoundRect(cx - 56, 278, 112, 28, 10, "#DFAC7C", tableStroke, tableStrokeWidth));
         ctx.Draw(RenderCommand.DrawRoundRect(cx - 52, 282, 104, 10, 5, "#F2CFA9", alpha: 0.75));
 
@@ -167,8 +173,8 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRoundRect(cx - 24, 290, 48, 16, 5, "#5C3D2E"));
         ctx.Draw(RenderCommand.DrawText($"Bàn {tableNumber}", cx, 298, UiFont("700 10px"), "#FFF8EE", "center", "middle"));
 
-        // Nếu đơn 2 món đã giao xong món đầu tiên thì đặt món đó lên mặt bàn
-        if (customer is null || customer.Phase != CustomerPhase.SeatedWaiting)
+        // Vẽ các món đã giao đặt lên mặt bàn
+        if (customer is null || !customer.IsAtTable)
         {
             return;
         }
@@ -188,10 +194,32 @@ public sealed partial class CanvasRenderer
         }
     }
 
-    private static void RenderOrderingCounterSpeechBubble(RenderContext ctx, double cx, double cy, CustomerState customer)
+    private static void RenderPaymentBubble(
+        RenderContext ctx,
+        double cx,
+        double cy,
+        CustomerState customer,
+        double visualTime)
     {
-        ctx.Draw(RenderCommand.DrawRoundRect(cx - 46, cy - 20, 92, 36, 10, "#FFFFFF", "#E07A5F", 1.8));
-        ctx.Draw(RenderCommand.DrawText($"Đặt Bàn {customer.TableNumber}", cx, cy - 2, UiFont("700 11px"), "#5C3D2E", "center", "middle"));
+        var bob = Math.Sin(visualTime * 6.0) * 3.0;
+        var by = cy - 32.0 + bob;
+        var hasChange = customer.ChangeDue > 0;
+
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 64, by, 128, 66, 14, "#FFFDF5", hasChange ? "#E69138" : "#4D8B52", 2.4));
+        ctx.Draw(RenderCommand.DrawRoundRect(cx - 56, by + 6, 112, 22, 8, hasChange ? "#F4B942" : "#7BC47F"));
+        ctx.Draw(RenderCommand.DrawText("Tính tiền!", cx, by + 17, UiFont("700 12px"), "#3E271D", "center", "middle"));
+
+        var payText = hasChange
+            ? $"Đưa {CurrencyFormatter.FormatShortVnd(customer.PaidAmount)}"
+            : $"Trả đủ {CurrencyFormatter.FormatShortVnd(customer.PaidAmount)}";
+        ctx.Draw(RenderCommand.DrawText(payText, cx, by + 40, UiFont("700 12.5px"), "#5C3D2E", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText(
+            hasChange ? "Bấm để thối tiền" : "Bấm nhận tiền",
+            cx, by + 56,
+            UiFont("600 10px"),
+            hasChange ? "#C85A32" : "#3B6E4C",
+            "center",
+            "middle"));
     }
 
     private static void RenderCustomerAvatar(RenderContext ctx, double cx, double cy, CustomerState customer)

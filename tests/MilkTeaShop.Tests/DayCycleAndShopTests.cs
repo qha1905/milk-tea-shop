@@ -68,14 +68,38 @@ public class DayCycleAndShopTests
         engine.Update(0.016, new InputState(x, y, IsPointerDown: false, JustPressed: false, JustReleased: true));
     }
 
+    private static void SettleCustomerPayment(GameEngine engine, CustomerState customer)
+    {
+        Assert.Equal(CustomerPhase.WaitingToPay, customer.Phase);
+        ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+
+        if (engine.State == GameState.CashRegister)
+        {
+            var remaining = engine.Session.CashRegister.ChangeDue;
+            int[] desc = [20_000, 10_000, 5_000, 2_000, 1_000];
+            foreach (var denom in desc)
+            {
+                while (remaining >= denom)
+                {
+                    ClickHitbox(engine, HitboxIds.CashBill(denom));
+                    remaining -= denom;
+                }
+            }
+
+            ClickHitbox(engine, HitboxIds.ConfirmChangeButton);
+        }
+
+        Assert.Equal(GameState.Playing, engine.State);
+    }
+
     [Fact]
     public void EndOfDayTimer_TransitionsToShop_WithoutPenalizingWaitingCustomers_AndRendersSummary()
     {
         var engine = CreateStartedEngine(new SequenceRandomSource([0.5], [0]));
 
-        // Giả lập ca làm đã phục vụ 2 khách, thu $48, và mất 1 khách trước khi hết giờ
-        engine.Session.Money = 48;
-        engine.Session.DayRevenue = 48;
+        // Giả lập ca làm đã phục vụ 2 khách, thu 48.000đ, và mất 1 khách trước khi hết giờ
+        engine.Session.Money = 48_000;
+        engine.Session.DayRevenue = 48_000;
         engine.Session.CustomersServed = 2;
         engine.Session.CustomersLost = 1;
         engine.Session.Reputation = 4;
@@ -95,7 +119,7 @@ public class DayCycleAndShopTests
 
         var shopBatch = engine.Render();
         Assert.Contains(SoundEvent.DayComplete, shopBatch.SoundEvents);
-        Assert.Contains(shopBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("$48"));
+        Assert.Contains(shopBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("48.000đ"));
         Assert.Contains(shopBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "2");
         Assert.Contains(shopBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "1");
         Assert.Contains(shopBatch.Hitboxes, h => h.Id == HitboxIds.NextDayButton);
@@ -117,7 +141,7 @@ public class DayCycleAndShopTests
     [Fact]
     public void Shop_DisplaysAllFiveUpgrades_WithPricesLevelsAndInsufficientMoneyState()
     {
-        var engine = CreateEngineInShop(money: 65);
+        var engine = CreateEngineInShop(money: 65_000);
         var batch = engine.Render();
 
         Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Máy Lắc Trà Cao Cấp");
@@ -132,37 +156,37 @@ public class DayCycleAndShopTests
         Assert.Contains(batch.Hitboxes, h => h.Id == HitboxIds.UpgradeButton(UpgradeCatalog.UnlockMatchaId));
         Assert.Contains(batch.Hitboxes, h => h.Id == HitboxIds.UpgradeButton(UpgradeCatalog.UnlockCheeseFriesId));
 
-        // Với $65: mua được $60 (Mua - $60), nhưng không đủ mua $70 hoặc $100
+        // Với 65.000đ: mua được 60.000đ, nhưng không đủ mua 70.000đ hoặc 100.000đ
         Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cấp 0/3");
         Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cấp 0/1");
-        Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Mua • $60");
-        Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Không đủ tiền") && c.Text.Contains("$70"));
-        Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Không đủ tiền") && c.Text.Contains("$100"));
+        Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Mua • 60.000đ");
+        Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Chưa đủ") && c.Text.Contains("70.000đ"));
+        Assert.Contains(batch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text != null && c.Text.Contains("Chưa đủ") && c.Text.Contains("100.000đ"));
 
-        // Thử bấm mua Quạt Mát ($70) khi chỉ có $65 -> bị chặn
+        // Thử bấm mua Quạt Mát (70.000đ) khi chỉ có 65.000đ -> bị chặn
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.PatienceId));
-        Assert.Equal(65, engine.Session.Money);
+        Assert.Equal(65_000, engine.Session.Money);
         Assert.Equal(0, engine.Session.PatienceUpgradeLevel);
     }
 
     [Fact]
     public void Shop_PurchasingUpgrades_DeductsExactPrices_CapsAtMaxLevel_AndEmitsDayComplete()
     {
-        // Đủ tiền nâng tối đa Máy Lắc Trà (60+110+180 = 350) + Bếp (60) + Quạt (70) + 2 mở khóa (200) = 680
-        var engine = CreateEngineInShop(money: 700);
+        // Đủ tiền nâng tối đa Máy Lắc Trà (60k+110k+180k = 350k) + Bếp (60k) + Quạt (70k) + 2 mở khóa (200k) = 680k
+        var engine = CreateEngineInShop(money: 700_000);
 
-        // Mua Máy Lắc Trà 3 lần: $60 -> $110 -> $180
+        // Mua Máy Lắc Trà 3 lần: 60k -> 110k -> 180k
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId));
-        Assert.Equal(640, engine.Session.Money);
+        Assert.Equal(640_000, engine.Session.Money);
         Assert.Equal(1, engine.Session.DrinkSpeedUpgradeLevel);
         Assert.Contains(SoundEvent.DayComplete, engine.Render().SoundEvents);
 
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId));
-        Assert.Equal(530, engine.Session.Money);
+        Assert.Equal(530_000, engine.Session.Money);
         Assert.Equal(2, engine.Session.DrinkSpeedUpgradeLevel);
 
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId));
-        Assert.Equal(350, engine.Session.Money);
+        Assert.Equal(350_000, engine.Session.Money);
         Assert.Equal(3, engine.Session.DrinkSpeedUpgradeLevel);
 
         var maxDrinkBatch = engine.Render();
@@ -171,34 +195,34 @@ public class DayCycleAndShopTests
 
         // Bấm lần 4 khi đã tối đa -> không trừ thêm tiền
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId));
-        Assert.Equal(350, engine.Session.Money);
+        Assert.Equal(350_000, engine.Session.Money);
         Assert.Equal(3, engine.Session.DrinkSpeedUpgradeLevel);
 
-        // Mua Bếp Chiên & Trộn Siêu Tốc Lv1 ($60) và Quạt Mát & Nhạc Lo-fi Lv1 ($70)
+        // Mua Bếp Chiên & Trộn Siêu Tốc Lv1 (60k) và Quạt Mát & Nhạc Lo-fi Lv1 (70k)
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.SnackSpeedId));
-        Assert.Equal(290, engine.Session.Money);
+        Assert.Equal(290_000, engine.Session.Money);
         Assert.Equal(1, engine.Session.SnackSpeedUpgradeLevel);
 
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.PatienceId));
-        Assert.Equal(220, engine.Session.Money);
+        Assert.Equal(220_000, engine.Session.Money);
         Assert.Equal(1, engine.Session.PatienceUpgradeLevel);
 
-        // Mở khóa Matcha Kem Cheese ($100) và Khoai Tây Lắc Phô Mai ($100)
+        // Mở khóa Matcha Kem Cheese (100k) và Khoai Tây Lắc Phô Mai (100k)
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockMatchaId));
-        Assert.Equal(120, engine.Session.Money);
+        Assert.Equal(120_000, engine.Session.Money);
         Assert.Contains(MenuCatalog.DrinkMatchaCheeseId, engine.Session.UnlockedMenuItemIds);
 
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockCheeseFriesId));
-        Assert.Equal(20, engine.Session.Money);
+        Assert.Equal(20_000, engine.Session.Money);
         Assert.Contains(MenuCatalog.SnackCheeseFriesId, engine.Session.UnlockedMenuItemIds);
 
         var unlockedBatch = engine.Render();
         Assert.Equal(2, unlockedBatch.Commands.Count(c => c.Kind == RenderCommandKind.Text && c.Text == "Đã mở khóa"));
 
         // Thử bấm mua lại món đã mở khóa (kể cả khi đủ tiền) -> bị chặn
-        engine.Session.Money = 500;
+        engine.Session.Money = 500_000;
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockMatchaId));
-        Assert.Equal(500, engine.Session.Money);
+        Assert.Equal(500_000, engine.Session.Money);
     }
 
     [Fact]
@@ -212,9 +236,8 @@ public class DayCycleAndShopTests
         Assert.DoesNotContain(lockedBatch.Hitboxes, h => h.Id == HitboxIds.SnackButton(MenuCatalog.SnackCheeseFriesId));
 
         // Cho phép random chọn được món thứ 5 (Matcha Kem Cheese ở index 2, size 0 = S) và món thứ 6 (Khoai tây lắc phô mai ở index 5)
-        // Sequence: slot 0, 2 items (0.1 < 0.28), item0=index 2 (Matcha Kem Cheese), size=0 (S), item1=index 5 (Khoai tây lắc phô mai)
         var engine = CreateStartedEngine(new SequenceRandomSource([0.1, 0.5], [0, 2, 0, 5, 0]));
-        engine.Session.Money = 200;
+        engine.Session.Money = 200_000;
         engine.Session.TimeRemaining = 0.1;
         AdvanceSeconds(engine, 0.1);
 
@@ -235,7 +258,7 @@ public class DayCycleAndShopTests
         Assert.True(creamCheeseBox.Y + creamCheeseBox.Height < brewBox.Y);
         Assert.Contains(day2Batch.Hitboxes, h => h.Id == HitboxIds.SnackButton(MenuCatalog.SnackCheeseFriesId));
 
-        // Khách đầu xuất hiện sau 1.5s gọi Matcha Kem Cheese ($32) + Khoai tây lắc phô mai ($30)
+        // Khách đầu xuất hiện sau 1.5s gọi Matcha Kem Cheese (32k) + Khoai tây lắc phô mai (30k)
         AdvanceSeconds(engine, 1.5);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(2, customer.Order.Items.Count);
@@ -262,15 +285,16 @@ public class DayCycleAndShopTests
         AdvanceSeconds(engine, 2.3);
         Assert.Equal(MenuCatalog.DrinkMatchaCheeseId, engine.Session.DrinkStation.DrinkCounterSlots[0]);
 
-        // Giao cả 2 món cho khách ($32 + $30 = $62, Tip 25% = 15.5 -> 16 => $78)
+        // Giao cả 2 món cho khách (32k + 30k = 62k, Tip 25% = 15.5k -> 16k => 78.000đ) rồi thu tiền/thối tiền
         ClickHitbox(engine, HitboxIds.DrinkCounterSlot(0));
         ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
         ClickHitbox(engine, HitboxIds.WarmingTraySlot(0));
         ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+        SettleCustomerPayment(engine, customer);
 
         Assert.Null(engine.Session.CustomerSlots[customer.SlotIndex]);
-        Assert.Equal(78, engine.Session.Money);
-        Assert.Equal(78, engine.Session.DayRevenue);
+        Assert.Equal(78_000, engine.Session.Money);
+        Assert.Equal(78_000, engine.Session.DayRevenue);
         Assert.Equal(1, engine.Session.CustomersServed);
     }
 
@@ -282,8 +306,8 @@ public class DayCycleAndShopTests
         // Thiết lập trạng thái cuối ca ngày 1 còn dở khách, món trên quầy/khay, và Reputation = 3
         AdvanceSeconds(engine, 1.5);
         engine.Session.Reputation = 3;
-        engine.Session.Money = 120;
-        engine.Session.DayRevenue = 120;
+        engine.Session.Money = 120_000;
+        engine.Session.DayRevenue = 120_000;
         engine.Session.CustomersServed = 4;
         engine.Session.CustomersLost = 2;
         engine.Session.DrinkStation.DrinkCounterSlots[0] = MenuCatalog.DrinkPearlMilkTeaId;
@@ -298,7 +322,7 @@ public class DayCycleAndShopTests
         Assert.Equal(2, engine.Session.Day);
         Assert.Equal(4, engine.Session.Reputation);
         Assert.InRange(engine.Session.TimeRemaining, 89.95, 90.0);
-        Assert.Equal(120, engine.Session.Money);
+        Assert.Equal(120_000, engine.Session.Money);
         Assert.Equal(0, engine.Session.DayRevenue);
         Assert.Equal(0, engine.Session.CustomersServed);
         Assert.Equal(0, engine.Session.CustomersLost);
@@ -324,16 +348,10 @@ public class DayCycleAndShopTests
     [Fact]
     public void PurchasedUpgradesAndHighDay_ApplyExactFormulasInNextDayServingPhase()
     {
-        // Day 10:
-        // SpawnInterval = max(4.5, 9.0 - 9 * 0.6) = 4.5s
-        // TwoItemChance = min(0.65, 0.20 + 9 * 0.08) = 0.65 -> random 0.64 < 0.65 => 2 items
-        // MaxPatience with PatienceUpgradeLevel=3: max(20.0, 30.0 - 9 * 1.2) * (1 + 0.20 * 3) = 20.0 * 1.60 = 32.0s
-        // DrinkSpeedUpgradeLevel=3: 2.2 * (1 - 0.15 * 3) = 1.21s
-        // SnackSpeedUpgradeLevel=2: Khoai tây lắc phô mai 3.2 * (1 - 0.15 * 2) = 2.24s
-        var engine = CreateEngineInShop(money: 1000, day: 9, reputation: 5);
+        var engine = CreateEngineInShop(money: 1_000_000, day: 9, reputation: 5);
 
-        // Mua Máy Lắc Trà x3 ($350), Bếp Chiên & Trộn x2 ($170), Quạt Mát x3 ($400), Mở Khoai tây ($100) => tổng $1020 -> cho thêm $50
-        engine.Session.Money = 1050;
+        // Mua Máy Lắc Trà x3 (350k), Bếp Chiên & Trộn x2 (170k), Quạt Mát x3 (400k), Mở Khoai tây (100k) => tổng 1.020k -> cho 1.050k
+        engine.Session.Money = 1_050_000;
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId));
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId));
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId));
@@ -344,13 +362,12 @@ public class DayCycleAndShopTests
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.PatienceId));
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockCheeseFriesId));
 
-        Assert.Equal(30, engine.Session.Money);
+        Assert.Equal(30_000, engine.Session.Money);
         ClickHitbox(engine, HitboxIds.NextDayButton);
         Assert.Equal(GameState.Playing, engine.State);
         Assert.Equal(10, engine.Session.Day);
 
-        // Thay random bằng SequenceRandomSource qua engine mới có cùng state hay kiểm tra trực tiếp công thức và gameplay
-        // Kiểm tra tốc độ pha Lv3 (1.21s) & tốc độ chiên Khoai tây Lv2 (2.24s) ngay trên engine này
+        // Kiểm tra tốc độ pha Lv3 (1.21s) & tốc độ chiên Khoai tây Lv2 (2.24s)
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngFreshMilkId));
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngPearlId));
@@ -372,7 +389,7 @@ public class DayCycleAndShopTests
         // Kiểm tra spawn interval 4.5s, patience 32.0s và tỷ lệ 2 món 0.65 ở Ngày 10 bằng SequenceRandomSource(0.64)
         var highDayEngine = CreateStartedEngine(new SequenceRandomSource([0.64], [0]));
         highDayEngine.Session.Day = 9;
-        highDayEngine.Session.Money = 400;
+        highDayEngine.Session.Money = 400_000;
         highDayEngine.Session.TimeRemaining = 0.1;
         AdvanceSeconds(highDayEngine, 0.1);
         ClickHitbox(highDayEngine, HitboxIds.UpgradeButton(UpgradeCatalog.PatienceId));

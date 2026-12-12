@@ -14,6 +14,7 @@ public sealed class GameEngine
     private readonly CanvasRenderer _renderer;
     private readonly ServingPhaseSystem _servingPhaseSystem;
     private readonly ShopPhaseSystem _shopPhaseSystem;
+    private readonly CashRegisterSystem _cashRegisterSystem;
     private readonly SaveSystem _saveSystem;
     private readonly List<SoundEvent> _pendingSounds = new();
     private InputState _lastInput = InputState.Empty;
@@ -26,6 +27,7 @@ public sealed class GameEngine
         _renderer = new CanvasRenderer();
         _servingPhaseSystem = new ServingPhaseSystem();
         _shopPhaseSystem = new ShopPhaseSystem();
+        _cashRegisterSystem = new CashRegisterSystem();
         _saveSystem = new SaveSystem();
         RefreshSaveAvailability();
         HasSeenTutorial = _saveSystem.HasSeenTutorial(_storage);
@@ -59,6 +61,22 @@ public sealed class GameEngine
             return;
         }
 
+        if (State == GameState.CashRegister)
+        {
+            Session.ElapsedVisualTime += clampedDelta;
+            var registerHitboxes = _renderer.GetCashRegisterHitboxes();
+            if (_cashRegisterSystem.HandleInput(Session, input, registerHitboxes, _pendingSounds))
+            {
+                if (_servingPhaseSystem.SyncGuidedTutorial(Session))
+                {
+                    MarkTutorialCompleted();
+                }
+
+                State = GameState.Playing;
+            }
+            return;
+        }
+
         if (State == GameState.Playing)
         {
             var hitboxes = _renderer.GetPlayingHitboxes(Session);
@@ -72,6 +90,12 @@ public sealed class GameEngine
             if (guidedCompletedNow)
             {
                 MarkTutorialCompleted();
+            }
+
+            if (Session.CashRegister.IsOpen)
+            {
+                State = GameState.CashRegister;
+                return;
             }
 
             if (Session.Reputation <= 0 && !Session.GuidedTutorial.IsActive)

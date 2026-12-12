@@ -22,7 +22,7 @@ public sealed partial class CanvasRenderer
     private static readonly Hitbox BackToMenuHitbox = new(HitboxIds.BackToMenuButton, 490, 404, 300, 56);
     private static readonly Hitbox CloseRecipeBookHitbox = new(HitboxIds.CloseRecipeBookButton, 520, 594, 240, 48);
     private static readonly Hitbox CloseTutorialHitbox = new(HitboxIds.CloseTutorialButton, 520, 586, 240, 50);
-    private static readonly Hitbox SkipGuidedTutorialHitbox = new(HitboxIds.SkipGuidedTutorialButton, 892, 74, 82, 30);
+    private static readonly Hitbox SkipGuidedTutorialHitbox = new(HitboxIds.SkipGuidedTutorialButton, 1164, 353, 84, 28);
     private static readonly Hitbox RetryDayHitbox = new(HitboxIds.RetryDayButton, 455, 404, 370, 56);
     private static readonly Hitbox RestartRunHitbox = new(HitboxIds.RestartRunButton, 455, 476, 370, 56);
     private static readonly Hitbox ClearDrinkHitbox = new(HitboxIds.ClearDrinkButton, 206, 608, 98, 38);
@@ -43,6 +43,9 @@ public sealed partial class CanvasRenderer
 
     public IReadOnlyList<Hitbox> GetTutorialHitboxes() =>
         CollectHitboxes(EmptySession, false, RenderTutorialOverlay);
+
+    public IReadOnlyList<Hitbox> GetCashRegisterHitboxes() =>
+        CollectHitboxes(EmptySession, false, RenderCashRegisterOverlay);
 
     public IReadOnlyList<Hitbox> GetPausedHitboxes() =>
         CollectHitboxes(EmptySession, false, RenderPausedOverlay);
@@ -90,6 +93,10 @@ public sealed partial class CanvasRenderer
                 break;
             case GameState.Playing:
                 RenderPlaying(context);
+                break;
+            case GameState.CashRegister:
+                RenderPlaying(new RenderContext(commands, null, session, InputState.Empty));
+                RenderCashRegisterOverlay(context);
                 break;
             case GameState.Paused:
                 RenderPlaying(new RenderContext(commands, null, session, InputState.Empty));

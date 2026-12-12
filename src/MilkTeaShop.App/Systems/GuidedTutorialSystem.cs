@@ -133,6 +133,7 @@ public sealed class GuidedTutorialSystem
                 ? HitboxIds.DrinkCounterSlot(slot)
                 : null,
             GuidedTutorialStep.DeliverToCustomer => HitboxIds.CustomerSlot(guided.TargetCustomerSlot),
+            GuidedTutorialStep.CollectPayment => HitboxIds.CustomerSlot(guided.TargetCustomerSlot),
             _ => null
         };
     }
@@ -140,41 +141,49 @@ public sealed class GuidedTutorialSystem
     public static (string StepBadge, string Instruction, string TargetCue) GetStepPrompt(GuidedTutorialStep step) => step switch
     {
         GuidedTutorialStep.WaitForCustomer => (
-            "Bước 1/6",
-            "Khách đang đặt Trà sữa trân châu [M] tại Quầy Thu Ngân và di chuyển ra Bàn 1...",
+            "Bước 1/7",
+            "Khách đang đặt Trà sữa trân châu [M] (24.000đ) tại Quầy Thu Ngân và ra Bàn 1...",
             "Theo dõi đơn"),
         GuidedTutorialStep.SelectBaseIngredient => (
-            "Bước 2/6",
+            "Bước 2/7",
             "Bấm chọn cốt trà: Trà Đen (nhìn khung nhấp nháy bên dưới)",
             "Chọn Trà Đen"),
         GuidedTutorialStep.SelectMixIngredient => (
-            "Bước 2/6",
+            "Bước 2/7",
             "Tuyệt! Bấm tiếp pha nền: Sữa Tươi",
             "Chọn Sữa Tươi"),
         GuidedTutorialStep.SelectToppingIngredient => (
-            "Bước 2/6",
+            "Bước 2/7",
             "Bấm tiếp topping: Trân Châu để đủ 3 nguyên liệu",
             "Chọn Trân Châu"),
         GuidedTutorialStep.SelectDrinkSize => (
-            "Bước 3/6",
-            "Khách gọi Size M — bấm chọn nút M (+$4) ở hàng Size!",
+            "Bước 3/7",
+            "Khách gọi Size M — bấm chọn nút M (+4k) ở hàng Size!",
             "Chọn Size M"),
         GuidedTutorialStep.StartBrew => (
-            "Bước 4/6",
+            "Bước 4/7",
             "Đủ công thức & Size M! Bấm Pha/Lắc để máy bắt đầu pha chế",
             "Bấm Pha/Lắc"),
         GuidedTutorialStep.WaitForBrew => (
-            "Bước 4/6",
+            "Bước 4/7",
             "Đang lắc ly Trà sữa Size M... chờ thanh tiến trình chạy xong!",
             "Đang pha..."),
         GuidedTutorialStep.SelectReadyDrink => (
-            "Bước 5/6",
+            "Bước 5/7",
             "Ly đã xong trên Quầy ly! Bấm chọn (hoặc kéo) ly Trà sữa Size M",
             "Chọn ly này"),
         GuidedTutorialStep.DeliverToCustomer => (
-            "Bước 6/6",
-            "Bấm vào (hoặc thả ly lên) Bàn 1 để giao cho khách nhận tiền + Tip!",
-            "Giao tới Bàn 1"),
+            "Bước 6/7",
+            "Bấm vào (hoặc thả ly lên) Bàn 1 để giao món cho khách!",
+            "Giao Bàn 1"),
+        GuidedTutorialStep.CollectPayment => (
+            "Bước 7/7",
+            "Khách đưa 50.000đ! Bấm vào Bàn 1 để nhận tiền và mở tủ tiền thối",
+            "Thu tiền!"),
+        GuidedTutorialStep.GiveChange => (
+            "Bước 7/7",
+            "Chọn đủ 26.000đ tiền thối (gợi ý: 20k + 5k + 1k) rồi bấm Trả tiền thối!",
+            "Thối 26k"),
         _ => ("Hướng dẫn", "Làm theo vùng đánh dấu trên màn hình", "Bấm đây")
     };
 
@@ -183,9 +192,19 @@ public sealed class GuidedTutorialSystem
         GuidedTutorialState guided,
         CustomerState? customer)
     {
+        if (session.CashRegister.IsOpen)
+        {
+            return GuidedTutorialStep.GiveChange;
+        }
+
         if (customer is null || customer.Phase == CustomerPhase.EnteringCounter)
         {
             return GuidedTutorialStep.WaitForCustomer;
+        }
+
+        if (customer.IsWaitingToPay)
+        {
+            return GuidedTutorialStep.CollectPayment;
         }
 
         var readySlot = FindMatchingCounterSlot(session);

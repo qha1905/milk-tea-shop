@@ -28,13 +28,14 @@ public sealed class ServingInteractionSystem
         GameSessionState session,
         InputState input,
         IReadOnlyList<Hitbox> hitboxes,
+        IRandomSource random,
         List<SoundEvent> pendingSounds)
     {
         var interaction = session.ServingInteraction;
 
         if (input.JustPressed)
         {
-            return HandlePointerDown(session, interaction, input, hitboxes, pendingSounds);
+            return HandlePointerDown(session, interaction, input, hitboxes, random, pendingSounds);
         }
 
         if (input.IsPointerDown && interaction.PressedSlot is not null)
@@ -49,7 +50,7 @@ public sealed class ServingInteractionSystem
 
         if (input.JustReleased && interaction.PressedSlot is { } pressedSlot)
         {
-            HandlePointerRelease(session, interaction, pressedSlot, input, hitboxes, pendingSounds);
+            HandlePointerRelease(session, interaction, pressedSlot, input, hitboxes, random, pendingSounds);
         }
 
         return false;
@@ -60,6 +61,7 @@ public sealed class ServingInteractionSystem
         ServingInteractionState interaction,
         InputState input,
         IReadOnlyList<Hitbox> hitboxes,
+        IRandomSource random,
         List<SoundEvent> pendingSounds)
     {
         var hit = FindHitboxAt(hitboxes, input.PointerX, input.PointerY);
@@ -85,11 +87,21 @@ public sealed class ServingInteractionSystem
             return true;
         }
 
+        // Bấm vào khách đang chờ thanh toán để nhận tiền / mở tủ tiền thối
+        if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.CustomerSlotPrefix, out var payingSlot)
+            && payingSlot >= 0
+            && payingSlot < session.CustomerSlots.Length
+            && session.CustomerSlots[payingSlot] is { IsWaitingToPay: true } payingCustomer)
+        {
+            CollectCustomerPayment(session, payingCustomer, hitbox, pendingSounds);
+            return true;
+        }
+
         if (interaction.SelectedSlot is { } selectedSlot)
         {
             if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.CustomerSlotPrefix, out var customerSlot))
             {
-                DeliverItemToCustomer(session, selectedSlot, customerSlot, hitbox, pendingSounds);
+                DeliverItemToCustomer(session, selectedSlot, customerSlot, hitbox, random, pendingSounds);
                 session.ClearActiveSelections();
                 return true;
             }
@@ -113,6 +125,7 @@ public sealed class ServingInteractionSystem
         ServingSlotRef pressedSlot,
         InputState input,
         IReadOnlyList<Hitbox> hitboxes,
+        IRandomSource random,
         List<SoundEvent> pendingSounds)
     {
         if (interaction.IsDragging || IsDragThresholdReached(interaction, input))
@@ -122,7 +135,7 @@ public sealed class ServingInteractionSystem
             {
                 if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.CustomerSlotPrefix, out var customerSlot))
                 {
-                    DeliverItemToCustomer(session, pressedSlot, customerSlot, hitbox, pendingSounds);
+                    DeliverItemToCustomer(session, pressedSlot, customerSlot, hitbox, random, pendingSounds);
                 }
                 else if (hitbox.Id == HitboxIds.TrashButton)
                 {
@@ -136,6 +149,24 @@ public sealed class ServingInteractionSystem
 
         interaction.PressedSlot = null;
         interaction.IsDragging = false;
+    }
+
+    private static void CollectCustomerPayment(
+        GameSessionState session,
+        CustomerState customer,
+        Hitbox customerHitbox,
+        List<SoundEvent> pendingSounds)
+    {
+        session.ClearActiveSelections();
+        if (customer.ChangeDue > 0)
+        {
+            CashRegisterSystem.OpenForCustomer(session, customer, pendingSounds);
+            return;
+        }
+
+        var centerX = customerHitbox.X + customerHitbox.Width / 2;
+        var textY = customerHitbox.Y + 45;
+        CashRegisterSystem.CompleteCustomerPayment(session, customer, centerX, textY, pendingSounds);
     }
 
     private static void DiscardItem(
@@ -157,12 +188,13 @@ public sealed class ServingInteractionSystem
         ServingSlotRef slot,
         int customerSlot,
         Hitbox customerHitbox,
+        IRandomSource random,
         List<SoundEvent> pendingSounds)
     {
         var menuItemId = GetSlotItem(session, slot);
         var servedSize = session.GetTrayItemSize(slot);
         var customer = session.CustomerSlots[customerSlot];
-        if (menuItemId is null || customer is null)
+        if (menuItemId is null || customer is null || customer.IsWaitingToPay)
         {
             return;
         }
@@ -201,25 +233,23 @@ public sealed class ServingInteractionSystem
             return;
         }
 
-        var baseTotal = customer.Order.TotalPrice;
-        var tip = customer.PatienceRatio >= GameConstants.TipThresholdRatio - 1e-9
-            ? (int)Math.Round(baseTotal * GameConstants.TipRate, MidpointRounding.AwayFromZero)
-            : 0;
-        var earned = baseTotal + tip;
-
-        session.Money += earned;
-        session.DayRevenue += earned;
-        session.CustomersServed++;
-        session.CustomerSlots[customerSlot] = null;
+        // Hoàn thành đủ món -> khách chuẩn bị thanh toán (đưa tiền vừa đủ hoặc đưa dư cần thối tiền)
+        customer.Phase = CustomerPhase.WaitingToPay;
+        customer.PhaseProgress = 1.0;
+        customer.PaidAmount = session.GuidedTutorial.IsActive
+            ? 50_000
+            : CashRegisterSystem.DeterminePaidAmount(customer.Order.TotalPrice, random);
 
         session.FloatingTexts.Add(new FloatingTextState
         {
-            Text = $"+${earned}",
+            Text = customer.ChangeDue > 0
+                ? $"Tính tiền! Đưa {CurrencyFormatter.FormatShortVnd(customer.PaidAmount)}"
+                : "Tính tiền!",
             X = centerX,
             Y = textY,
-            Color = tip > 0 ? "#4D8B52" : "#7A523E"
+            Color = "#D98E1F"
         });
-        pendingSounds.Add(SoundEvent.ServeSuccess);
+        pendingSounds.Add(SoundEvent.Click);
     }
 
     private static void SetSelection(GameSessionState session, ServingSlotRef? slot)

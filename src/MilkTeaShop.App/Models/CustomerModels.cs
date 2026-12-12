@@ -11,14 +11,15 @@ public enum PatienceLevel
 }
 
 /// <summary>
-/// Giai đoạn di chuyển và phục vụ của Customer từ quầy thu ngân đến khu vực bàn ghế ngồi lại.
+/// Giai đoạn di chuyển, phục vụ và thanh toán của Customer (tương tự quy trình Tiệm Phở Anh Hai).
 /// </summary>
 public enum CustomerPhase
 {
     EnteringCounter,
     OrderingAtCounter,
     WalkingToTable,
-    SeatedWaiting
+    SeatedWaiting,
+    WaitingToPay
 }
 
 /// <summary>
@@ -57,7 +58,7 @@ public sealed class CustomerOrder
 }
 
 /// <summary>
-/// Trạng thái một Customer từ lúc gọi món tại quầy thu ngân cho tới khi ngồi chờ tại bàn.
+/// Trạng thái một Customer từ lúc gọi món tại quầy thu ngân, ngồi chờ tại bàn cho tới khi thanh toán & nhận tiền thối.
 /// </summary>
 public sealed class CustomerState
 {
@@ -69,13 +70,18 @@ public sealed class CustomerState
     public double EnterProgress { get; set; }
     public CustomerPhase Phase { get; set; } = CustomerPhase.EnteringCounter;
     public double PhaseProgress { get; set; }
+    public int PaidAmount { get; set; }
     public required int AvatarVariant { get; init; }
 
     public int TableNumber => SlotIndex + 1;
 
     public bool IsOrderPlaced => Phase != CustomerPhase.EnteringCounter;
 
-    public bool IsAtTable => Phase == CustomerPhase.SeatedWaiting;
+    public bool IsAtTable => Phase is CustomerPhase.SeatedWaiting or CustomerPhase.WaitingToPay;
+
+    public bool IsWaitingToPay => Phase == CustomerPhase.WaitingToPay;
+
+    public int ChangeDue => Math.Max(0, PaidAmount - Order.TotalPrice);
 
     public double PatienceRatio => MaxPatience > 0 ? Math.Clamp(Patience / MaxPatience, 0, 1) : 0;
 

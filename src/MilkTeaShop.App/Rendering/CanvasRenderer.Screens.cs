@@ -121,9 +121,9 @@ public sealed partial class CanvasRenderer
 
             ctx.Draw(RenderCommand.DrawRoundRect(410, 290, 460, 82, 14, "#FAF3EA", "#E5C6A8", 1.5));
             ctx.Draw(RenderCommand.DrawText(
-                $"Tiền hiện có: ${session.Money}  •  Phục vụ: {session.CustomersServed}  •  Bỏ đi: {session.CustomersLost}",
+                $"Tiền hiện có: {CurrencyFormatter.FormatVnd(session.Money)}  •  Phục vụ: {session.CustomersServed}  •  Bỏ đi: {session.CustomersLost}",
                 640, 320,
-                UiFont("600 15px"),
+                UiFont("600 14.5px"),
                 "#5C3D2E",
                 "center",
                 "middle"));
@@ -149,7 +149,7 @@ public sealed partial class CanvasRenderer
             ctx.Draw(RenderCommand.DrawRoundRect(92, 58, 1096, 70, 24, "#F4DFC8", "#DEC3A8", 2));
             ctx.Draw(RenderCommand.DrawText("Sổ Công Thức Từng Món (Recipe Book)", 640, 84, UiFont("700 24px"), "#5C3D2E", "center", "middle"));
             ctx.Draw(RenderCommand.DrawText(
-                "Đồ uống: chọn 3 nguyên liệu + Size S (gốc) / M (+$4) / L (+$8) • Ăn vặt: bấm bếp tương ứng • Đang tạm dừng",
+                "Đồ uống: chọn 3 nguyên liệu + Size S (gốc) / M (+4k) / L (+8k) • Ăn vặt: bấm bếp tương ứng • Đang tạm dừng",
                 640, 111,
                 UiFont("500 13px"),
                 "#8C6249",
@@ -194,9 +194,11 @@ public sealed partial class CanvasRenderer
         RenderMiniDrinkIcon(ctx, 154, rowY + 42, menu, 0.92);
         ctx.Draw(RenderCommand.DrawText(menu.Name, 190, rowY + 24, UiFont("700 16px"), "#5C3D2E", "left", "middle"));
 
-        ctx.Draw(RenderCommand.DrawRoundRect(546, rowY + 11, 68, 26, 8, "#EDF7EE", "#81B29A", 1.3));
-        ctx.Draw(RenderCommand.DrawText($"${menu.Price}", 580, rowY + 24, UiFont("700 14px"), "#4D8B52", "center", "middle"));
-        ctx.Draw(RenderCommand.DrawText($"M: ${menu.Price + 4} • L: ${menu.Price + 8} • Pha 2.2s", 190, rowY + 45, UiFont("600 11.5px"), "#8C6249", "left", "middle"));
+        ctx.Draw(RenderCommand.DrawRoundRect(530, rowY + 11, 86, 26, 8, "#EDF7EE", "#81B29A", 1.3));
+        ctx.Draw(RenderCommand.DrawText(CurrencyFormatter.FormatVnd(menu.Price), 573, rowY + 24, UiFont("700 13px"), "#4D8B52", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawText(
+            $"M: {CurrencyFormatter.FormatShortVnd(menu.Price + 4_000)} • L: {CurrencyFormatter.FormatShortVnd(menu.Price + 8_000)} • Pha 2.2s",
+            190, rowY + 45, UiFont("600 11.5px"), "#8C6249", "left", "middle"));
 
         string[] ingIds = [recipe.BaseIngredientId, recipe.MixIngredientId, recipe.ToppingIngredientId];
         string[] groupLabels = ["Cốt trà", "Pha nền", "Topping"];
@@ -228,8 +230,8 @@ public sealed partial class CanvasRenderer
         RenderMiniSnackIcon(ctx, 688, rowY + 42, menu, 0.92);
         ctx.Draw(RenderCommand.DrawText(menu.Name, 726, rowY + 24, UiFont("700 16px"), "#5C3D2E", "left", "middle"));
 
-        ctx.Draw(RenderCommand.DrawRoundRect(1078, rowY + 11, 68, 26, 8, "#EDF7EE", "#81B29A", 1.3));
-        ctx.Draw(RenderCommand.DrawText($"${menu.Price}", 1112, rowY + 24, UiFont("700 14px"), "#4D8B52", "center", "middle"));
+        ctx.Draw(RenderCommand.DrawRoundRect(1062, rowY + 11, 86, 26, 8, "#EDF7EE", "#81B29A", 1.3));
+        ctx.Draw(RenderCommand.DrawText(CurrencyFormatter.FormatVnd(menu.Price), 1105, rowY + 24, UiFont("700 13px"), "#4D8B52", "center", "middle"));
 
         ctx.Draw(RenderCommand.DrawRoundRect(726, rowY + 37, 86, 20, 6, deviceColor, "#5C3D2E", 1.1));
         ctx.Draw(RenderCommand.DrawText(deviceName, 769, rowY + 47, UiFont("700 10.5px"), "#3E271D", "center", "middle"));
@@ -277,7 +279,7 @@ public sealed partial class CanvasRenderer
         ctx.Draw(RenderCommand.DrawRoundRect(32, 84, 310, 64, 20, "#F4DFC8", "#DEC3A8", 2));
         ctx.Draw(RenderCommand.DrawText($"Tổng kết Ngày {session.Day}", 187, 116, UiFont("700 22px"), "#5C3D2E", "center", "middle"));
 
-        RenderSummaryStatCard(ctx, 52, 172, "Doanh thu ngày (gồm Tip)", $"${session.DayRevenue}", "#4D8B52", "#EDF7EE");
+        RenderSummaryStatCard(ctx, 52, 172, "Doanh thu ngày (gồm Tip)", CurrencyFormatter.FormatVnd(session.DayRevenue), "#4D8B52", "#EDF7EE");
         RenderSummaryStatCard(ctx, 52, 276, "Khách phục vụ thành công", $"{session.CustomersServed}", "#5C3D2E", "#FAF3EA");
         RenderSummaryStatCard(ctx, 52, 380, "Khách bỏ đi", $"{session.CustomersLost}", session.CustomersLost > 0 ? "#C0392B" : "#5C3D2E", "#FDF2F0");
 
@@ -325,7 +327,7 @@ public sealed partial class CanvasRenderer
         {
             ctx.Draw(RenderCommand.DrawRoundRect(366, 84, 882, 42, 14, "#FFFDF9", "#DEC3A8", 2));
             ctx.Draw(RenderCommand.DrawText("Cửa Hàng Nâng Cấp & Mở Khóa Thực Đơn", 386, 105, UiFont("700 18px"), "#5C3D2E", "left", "middle"));
-            ctx.Draw(RenderCommand.DrawText($"Tiền hiện có: ${ctx.Session.Money}", 1228, 105, UiFont("700 17px"), "#4D8B52", "right", "middle"));
+            ctx.Draw(RenderCommand.DrawText($"Tiền hiện có: {CurrencyFormatter.FormatVnd(ctx.Session.Money)}", 1228, 105, UiFont("700 17px"), "#4D8B52", "right", "middle"));
         }
 
         for (var i = 0; i < UpgradeCatalog.AllUpgrades.Count; i++)
@@ -352,7 +354,7 @@ public sealed partial class CanvasRenderer
 
         ctx.Draw(RenderCommand.DrawRoundRect(cardX, cardY, cardW, cardH, 18, "#FFFDF9", isMaxed ? "#81B29A" : "#DEC3A8", 2));
         ctx.Draw(RenderCommand.DrawCircle(cardX + 26, cardY + 30, 11, upgrade.AccentColor, "#5C3D2E", 1.5));
-        ctx.Draw(RenderCommand.DrawText(upgrade.Name, cardX + 46, cardY + 30, UiFont("700 14px"), "#5C3D2E", "left", "middle"));
+        ctx.Draw(RenderCommand.DrawText(upgrade.Name, cardX + 46, cardY + 30, UiFont("700 13.5px"), "#5C3D2E", "left", "middle"));
 
         ctx.Draw(RenderCommand.DrawRoundRect(cardX + 16, cardY + 54, 88, 26, 10, "#FAF3EA", "#DEC3A8", 1.2));
         ctx.Draw(RenderCommand.DrawText($"Cấp {level}/{upgrade.MaxLevel}", cardX + 60, cardY + 67, UiFont("700 12px"), "#8C6249", "center", "middle"));
@@ -369,7 +371,7 @@ public sealed partial class CanvasRenderer
             btnText,
             buttonBox.X + buttonBox.Width / 2,
             buttonBox.Y + buttonBox.Height / 2,
-            UiFont("700 14px"),
+            UiFont("700 13.5px"),
             btnTextColor,
             "center",
             "middle"));
@@ -393,14 +395,14 @@ public sealed partial class CanvasRenderer
         if (canAfford)
         {
             return (
-                $"Mua • ${nextPrice.Value}",
+                $"Mua • {CurrencyFormatter.FormatVnd(nextPrice.Value)}",
                 hovered ? "#68B66D" : "#7BC47F",
                 "#4D8B52",
                 "#FFFFFF");
         }
 
         return (
-            $"Không đủ tiền (${nextPrice.Value})",
+            $"Chưa đủ ({CurrencyFormatter.FormatVnd(nextPrice.Value)})",
             "#EFE6DC",
             "#C8B8A8",
             "#8C7B6E");

@@ -107,8 +107,8 @@ public class NewShopExperienceTests
 
         ClickHitbox(engine, HitboxIds.TutorialScenario(3));
         Assert.Equal(3, engine.Session.TutorialVideo.ActiveScenarioIndex);
-        AdvanceSeconds(engine, 3.0);
-        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "+$30 (gồm Tip +25%!)");
+        AdvanceSeconds(engine, 5.0);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "26.000đ ✓ (+30.000đ gồm Tip!)");
 
         // Đóng -> quay lại Menu
         ClickHitbox(engine, HitboxIds.CloseTutorialButton);
@@ -140,6 +140,11 @@ public class NewShopExperienceTests
         Assert.True(engine.Session.GuidedTutorial.IsActive);
         Assert.Equal(GuidedTutorialStep.WaitForCustomer, engine.Session.GuidedTutorial.Step);
 
+        // Thanh hướng dẫn nằm ở dải ngăn cách giữa (y = 348..386), không che bong bóng order ở trên hay Quầy Pha Chế ở dưới
+        var initialBatch = engine.Render();
+        var skipBox = Assert.Single(initialBatch.Hitboxes, h => h.Id == HitboxIds.SkipGuidedTutorialButton);
+        Assert.InRange(skipBox.Y, 348, 360);
+
         // Thời gian ngày được giữ nguyên 90s trong suốt hướng dẫn
         AdvanceSeconds(engine, 0.8);
         Assert.Equal(90.0, engine.Session.TimeRemaining, precision: 2);
@@ -162,7 +167,7 @@ public class NewShopExperienceTests
         Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn Trân Châu");
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngPearlId));
 
-        // Bước 3: Đánh dấu chọn đúng Size M (+$4)
+        // Bước 3: Đánh dấu chọn đúng Size M (+4k)
         Assert.Equal(GuidedTutorialStep.SelectDrinkSize, engine.Session.GuidedTutorial.Step);
         Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn Size M");
         ClickHitbox(engine, HitboxIds.DrinkSize(DrinkSize.Medium));
@@ -180,17 +185,35 @@ public class NewShopExperienceTests
         Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn ly này");
         ClickHitbox(engine, HitboxIds.DrinkCounterSlot(0));
 
-        // Bước 6: Đánh dấu Bàn 1 để giao món
+        // Bước 6: Đánh dấu Bàn 1 để giao món -> khách chuyển sang gọi Tính tiền! (đưa 50k cho hóa đơn 24k -> thối 26k)
         Assert.Equal(GuidedTutorialStep.DeliverToCustomer, engine.Session.GuidedTutorial.Step);
-        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Giao tới Bàn 1");
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Giao Bàn 1");
         ClickHitbox(engine, HitboxIds.CustomerSlot(0));
 
-        // Hoàn thành hướng dẫn: nhận tiền Trà sữa Size M ($24) + 25% tip ($6) = $30, lưu cờ đã xem và mở khóa đồng hồ ngày
+        Assert.Equal(CustomerPhase.WaitingToPay, guidedCustomer.Phase);
+        Assert.Equal(50_000, guidedCustomer.PaidAmount);
+        Assert.Equal(26_000, guidedCustomer.ChangeDue);
+
+        // Bước 7a: Bấm vào Bàn 1 để nhận tiền và mở Tủ tiền thối
+        Assert.Equal(GuidedTutorialStep.CollectPayment, engine.Session.GuidedTutorial.Step);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Thu tiền!");
+        ClickHitbox(engine, HitboxIds.CustomerSlot(0));
+
+        // Bước 7b: Tủ tiền mở ra -> chọn đủ 26.000đ (20k + 5k + 1k) và bấm Trả tiền thối
+        Assert.Equal(GameState.CashRegister, engine.State);
+        Assert.Equal(GuidedTutorialStep.GiveChange, engine.Session.GuidedTutorial.Step);
+        ClickHitbox(engine, HitboxIds.CashBill(20_000));
+        ClickHitbox(engine, HitboxIds.CashBill(5_000));
+        ClickHitbox(engine, HitboxIds.CashBill(1_000));
+        ClickHitbox(engine, HitboxIds.ConfirmChangeButton);
+
+        // Hoàn thành hướng dẫn: nhận tiền Trà sữa Size M (24.000đ) + 25% tip (6.000đ) = 30.000đ, lưu cờ đã xem và mở khóa đồng hồ ngày
+        Assert.Equal(GameState.Playing, engine.State);
         Assert.False(engine.Session.GuidedTutorial.IsActive);
         Assert.Equal(GuidedTutorialStep.Completed, engine.Session.GuidedTutorial.Step);
         Assert.True(engine.HasSeenTutorial);
         Assert.Equal("1", storage.Load(GameConstants.TutorialSeenStorageKey));
-        Assert.Equal(30, engine.Session.Money);
+        Assert.Equal(30_000, engine.Session.Money);
         Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Hoàn thành hướng dẫn!");
 
         AdvanceSeconds(engine, 1.0);
@@ -225,7 +248,7 @@ public class NewShopExperienceTests
         ClickHitbox(engine, HitboxIds.CloseRecipeBookButton);
 
         // Mở khóa thêm Khoai tây lắc phô mai trong Shop -> tự động hiển thị công thức trong Sổ Công Thức
-        engine.Session.Money = 200;
+        engine.Session.Money = 200_000;
         engine.Session.TimeRemaining = 0.05;
         AdvanceSeconds(engine, 0.05);
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockCheeseFriesId));
@@ -243,9 +266,9 @@ public class NewShopExperienceTests
         var storage = new InMemoryStorageAdapter();
         storage.Save(GameConstants.TutorialSeenStorageKey, "1");
 
-        // Khách 1 & Khách 2: slot 0, 1 món (0.5 >= 0.2), index 0 (Trà sữa trân châu $20), size index 2 = Large (+$8 => $28)
+        // Khách 1 & Khách 2: slot 0, 1 món (0.5 >= 0.2), index 0 (Trà sữa trân châu 20k), size index 2 = Large (+8k => 28k)
         var engine = new GameEngine(
-            new SequenceRandomSource([0.5, 0.5], [0, 0, 2, 0, 0, 0, 2, 0]),
+            new SequenceRandomSource([0.5, 0.5, 0.1], [0, 0, 2, 0, 0, 0, 2, 0]),
             storage);
         ClickHitbox(engine, HitboxIds.NewGameButton);
 
@@ -253,7 +276,7 @@ public class NewShopExperienceTests
         var customer1 = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(MenuCatalog.DrinkPearlMilkTeaId, customer1.Order.Items[0].MenuItemId);
         Assert.Equal(DrinkSize.Large, customer1.Order.Items[0].DrinkSize);
-        Assert.Equal(28, customer1.Order.TotalPrice);
+        Assert.Equal(28_000, customer1.Order.TotalPrice);
 
         // Pha Trà sữa nhưng để mặc định Size S (sai size!) rồi giao -> bị phạt -1 Tim và "Sai size! -1 ♥"
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
@@ -271,12 +294,12 @@ public class NewShopExperienceTests
         Assert.Contains(SoundEvent.CustomerAngry, wrongSizeBatch.SoundEvents);
         Assert.Contains(wrongSizeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Sai size! -1 ♥");
 
-        // Chờ khách 2 xuất hiện cũng gọi Trà sữa Size L ($28)
+        // Chờ khách 2 xuất hiện cũng gọi Trà sữa Size L (28.000đ)
         AdvanceSeconds(engine, 7.0);
         var customer2 = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(DrinkSize.Large, customer2.Order.Items[0].DrinkSize);
 
-        // Chọn đúng Size L tại Drink Station rồi pha và giao -> $28 + 25% tip ($7) = $35
+        // Chọn đúng Size L tại Drink Station rồi pha và giao -> khách gọi Tính tiền (đưa đủ 28k vì double=0.1 < 0.25) -> thu 28k + 7k tip = 35.000đ
         ClickHitbox(engine, HitboxIds.DrinkSize(DrinkSize.Large));
         Assert.Equal(DrinkSize.Large, engine.Session.DrinkStation.SelectedSize);
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
@@ -288,19 +311,24 @@ public class NewShopExperienceTests
 
         var counterBatch = engine.Render();
         Assert.Contains(counterBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Size L");
-        Assert.Contains(counterBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "$28");
+        Assert.Contains(counterBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "28k");
 
         ClickHitbox(engine, HitboxIds.DrinkCounterSlot(0));
         ClickHitbox(engine, HitboxIds.CustomerSlot(customer2.SlotIndex));
+        Assert.Equal(CustomerPhase.WaitingToPay, customer2.Phase);
+        Assert.Equal(0, customer2.ChangeDue);
 
+        // Khách đưa vừa đủ -> bấm thu tiền trực tiếp không cần mở Tủ tiền
+        ClickHitbox(engine, HitboxIds.CustomerSlot(customer2.SlotIndex));
+        Assert.Equal(GameState.Playing, engine.State);
         Assert.Null(engine.Session.CustomerSlots[customer2.SlotIndex]);
-        Assert.Equal(35, engine.Session.Money);
+        Assert.Equal(35_000, engine.Session.Money);
         Assert.Equal(1, engine.Session.CustomersServed);
         Assert.Contains(SoundEvent.ServeSuccess, engine.Render().SoundEvents);
     }
 
     [Fact]
-    public void CustomerJourney_OrdersAtCashierThenWalksToTable_ShowsOnOrderListBoard_AndStaffModelsRespond()
+    public void CustomerJourney_OrdersAtCashierThenWalksToTable_ShowsOrderAboveHeadImmediately_AndStaffModelsRespond()
     {
         var storage = new InMemoryStorageAdapter();
         storage.Save(GameConstants.TutorialSeenStorageKey, "1");
@@ -319,12 +347,15 @@ public class NewShopExperienceTests
         Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bàn 1");
         Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bàn 4");
 
-        // Khách vào quầy (EnteringCounter -> OrderingAtCounter)
+        // Khách vừa bước vào cửa (EnteringCounter) đã hiển thị ngay bong bóng món + Size M trên đầu khách
         AdvanceSeconds(engine, 1.5);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         Assert.Equal(CustomerPhase.EnteringCounter, customer.Phase);
         Assert.Equal(3, customer.TableNumber);
         Assert.True(engine.Session.HasCustomerAtCashier);
+
+        var enteringBatch = engine.Render();
+        Assert.Contains(enteringBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "M");
 
         AdvanceSeconds(engine, 0.5);
         Assert.Equal(CustomerPhase.OrderingAtCounter, customer.Phase);
@@ -357,5 +388,79 @@ public class NewShopExperienceTests
 
         var partialOrderBoardBatch = engine.Render();
         Assert.Contains(partialOrderBoardBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa [M] + Cá viên ✓");
+    }
+
+    [Fact]
+    public void CashRegisterDrawer_ValidatesShortExcessClearAndExactChangeUsingVndBills_AndFreezesGameClock()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+
+        // Khách 1 gọi Trà sữa trân châu Size M (24.000đ); ép khách trả 50.000đ -> cần thối 26.000đ
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0, 0, 1, 0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+        AdvanceSeconds(engine, 1.5);
+        var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+
+        // Giao xong món -> khách chuyển sang WaitingToPay
+        ClickHitbox(engine, HitboxIds.DrinkSize(DrinkSize.Medium));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngFreshMilkId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngPearlId));
+        ClickHitbox(engine, HitboxIds.BrewDrinkButton);
+        AdvanceSeconds(engine, 2.3);
+        ClickHitbox(engine, HitboxIds.DrinkCounterSlot(0));
+        ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+
+        Assert.Equal(CustomerPhase.WaitingToPay, customer.Phase);
+        customer.PaidAmount = 50_000;
+        Assert.Equal(26_000, customer.ChangeDue);
+
+        // Bấm vào khách -> mở Tủ tiền với đủ 5 mệnh giá 1k, 2k, 5k, 10k, 20k
+        ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+        Assert.Equal(GameState.CashRegister, engine.State);
+
+        var drawerBatch = engine.Render();
+        foreach (var denom in CashRegisterState.Denominations)
+        {
+            Assert.Contains(drawerBatch.Hitboxes, h => h.Id == HitboxIds.CashBill(denom));
+        }
+
+        // Thời gian ca làm đóng băng khi đang thối tiền trong Tủ tiền
+        var timeBefore = engine.Session.TimeRemaining;
+        AdvanceSeconds(engine, 5.0);
+        Assert.Equal(timeBefore, engine.Session.TimeRemaining, precision: 5);
+
+        // Chọn thiếu (20k) rồi bấm Trả tiền thối -> báo "Thối thiếu 6.000đ!" và giữ Tủ tiền mở
+        ClickHitbox(engine, HitboxIds.CashBill(20_000));
+        ClickHitbox(engine, HitboxIds.ConfirmChangeButton);
+        Assert.Equal(GameState.CashRegister, engine.State);
+        Assert.Contains("Thối thiếu 6.000đ", engine.Session.CashRegister.FeedbackMessage);
+        Assert.Contains(SoundEvent.CustomerAngry, engine.Render().SoundEvents);
+
+        // Chọn dư (20k + 10k = 30k) rồi bấm Trả tiền thối -> báo "Thối dư 4.000đ!"
+        ClickHitbox(engine, HitboxIds.CashBill(10_000));
+        ClickHitbox(engine, HitboxIds.ConfirmChangeButton);
+        Assert.Equal(GameState.CashRegister, engine.State);
+        Assert.Contains("Thối dư 4.000đ", engine.Session.CashRegister.FeedbackMessage);
+
+        // Bấm Xóa lại -> đặt số tiền chọn về 0đ
+        ClickHitbox(engine, HitboxIds.ClearChangeButton);
+        Assert.Equal(0, engine.Session.CashRegister.SelectedChangeAmount);
+
+        // Chọn đúng 26.000đ bằng 10k + 10k + 2k + 2k + 2k và bấm Trả tiền thối -> hoàn tất đơn + 25% tip (24k + 6k = 30.000đ)
+        ClickHitbox(engine, HitboxIds.CashBill(10_000));
+        ClickHitbox(engine, HitboxIds.CashBill(10_000));
+        ClickHitbox(engine, HitboxIds.CashBill(2_000));
+        ClickHitbox(engine, HitboxIds.CashBill(2_000));
+        ClickHitbox(engine, HitboxIds.CashBill(2_000));
+        Assert.Equal(26_000, engine.Session.CashRegister.SelectedChangeAmount);
+
+        ClickHitbox(engine, HitboxIds.ConfirmChangeButton);
+        Assert.Equal(GameState.Playing, engine.State);
+        Assert.Null(engine.Session.CustomerSlots[customer.SlotIndex]);
+        Assert.Equal(30_000, engine.Session.Money);
+        Assert.Equal(1, engine.Session.CustomersServed);
+        Assert.Contains(SoundEvent.ServeSuccess, engine.Render().SoundEvents);
     }
 }

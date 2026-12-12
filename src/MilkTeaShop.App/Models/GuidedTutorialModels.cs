@@ -15,6 +15,8 @@ public enum GuidedTutorialStep
     WaitForBrew,
     SelectReadyDrink,
     DeliverToCustomer,
+    CollectPayment,
+    GiveChange,
     Completed
 }
 

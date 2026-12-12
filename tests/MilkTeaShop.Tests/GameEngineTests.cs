@@ -85,7 +85,7 @@ public class GameEngineTests
         Assert.Contains(playingBatch.Hitboxes, h => h.Id == HitboxIds.SkipGuidedTutorialButton);
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Ngày 1");
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "90s");
-        Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "$0");
+        Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "0đ");
         Assert.Contains(playingBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "5/5");
         Assert.Equal(5, playingBatch.Commands.Count(c => c.Kind == RenderCommandKind.Heart));
 

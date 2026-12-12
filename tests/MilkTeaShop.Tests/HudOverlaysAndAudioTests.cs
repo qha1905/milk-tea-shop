@@ -163,15 +163,15 @@ public class HudOverlaysAndAudioTests
         Assert.Contains(SoundEvent.Click, recipeBatch.SoundEvents);
         Assert.Contains(recipeBatch.Hitboxes, h => h.Id == HitboxIds.CloseRecipeBookButton);
 
-        // Hiển thị đúng 2 món đồ uống mở sẵn kèm nguyên liệu và giá bán, chưa có Matcha Kem Cheese
+        // Hiển thị đúng 2 món đồ uống mở sẵn kèm nguyên liệu và giá bán VND, chưa có Matcha Kem Cheese
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà sữa trân châu");
-        Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "$20");
+        Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "20.000đ");
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà Đen");
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Sữa Tươi");
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trân Châu");
 
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà đào cam sả");
-        Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "$22");
+        Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "22.000đ");
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Trà Đào");
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Cam Sả");
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Đào Miếng");
@@ -197,7 +197,7 @@ public class HudOverlaysAndAudioTests
         Assert.True(engine.Session.DrinkStation.BrewElapsed > brewBefore);
 
         // Kết thúc ngày, mở khóa Matcha Kem Cheese trong Shop rồi sang Ngày 2
-        engine.Session.Money = 200;
+        engine.Session.Money = 200_000;
         engine.Session.TimeRemaining = 0.1;
         AdvanceSeconds(engine, 0.1);
         Assert.Equal(GameState.Shop, engine.State);
@@ -210,7 +210,7 @@ public class HudOverlaysAndAudioTests
         ClickHitbox(engine, HitboxIds.RecipeBookButton);
         var unlockedRecipeBatch = engine.Render();
         Assert.Contains(unlockedRecipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Matcha Kem Cheese");
-        Assert.Contains(unlockedRecipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "$32");
+        Assert.Contains(unlockedRecipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "32.000đ");
         Assert.Contains(unlockedRecipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Matcha");
         Assert.Contains(unlockedRecipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Kem Cheese");
     }
@@ -283,11 +283,27 @@ public class HudOverlaysAndAudioTests
         AdvanceSeconds(engine, 3.1);
         Assert.Contains(SoundEvent.ItemReady, engine.Render().SoundEvents);
 
-        // 3. ServeSuccess khi giao trọn đơn cho khách (FakeRandomSource tạo khách gọi Trà sữa trân châu ở slot 0)
+        // 3. ServeSuccess khi giao trọn đơn và thu tiền/thối tiền cho khách
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         ClickHitbox(engine, HitboxIds.DrinkCounterSlot(0));
         engine.Render();
         ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+        Assert.Equal(CustomerPhase.WaitingToPay, customer.Phase);
+        ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+        if (engine.State == GameState.CashRegister)
+        {
+            var remaining = engine.Session.CashRegister.ChangeDue;
+            foreach (var denom in new[] { 20_000, 10_000, 5_000, 2_000, 1_000 })
+            {
+                while (remaining >= denom)
+                {
+                    ClickHitbox(engine, HitboxIds.CashBill(denom));
+                    remaining -= denom;
+                }
+            }
+
+            ClickHitbox(engine, HitboxIds.ConfirmChangeButton);
+        }
         Assert.Contains(SoundEvent.ServeSuccess, engine.Render().SoundEvents);
 
         // 4. CustomerAngry khi giao sai món hoặc khách hết kiên nhẫn
@@ -304,7 +320,7 @@ public class HudOverlaysAndAudioTests
         Assert.Equal(GameState.Shop, engine.State);
         Assert.Contains(SoundEvent.DayComplete, engine.Render().SoundEvents);
 
-        engine.Session.Money = 100;
+        engine.Session.Money = 100_000;
         ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId));
         Assert.Contains(SoundEvent.DayComplete, engine.Render().SoundEvents);
     }

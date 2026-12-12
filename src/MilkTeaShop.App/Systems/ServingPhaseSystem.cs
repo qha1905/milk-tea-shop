@@ -17,6 +17,9 @@ public sealed class ServingPhaseSystem
     public void StartGuidedTutorial(GameSessionState session) =>
         _guidedTutorialSystem.Start(session);
 
+    public bool SyncGuidedTutorial(GameSessionState session) =>
+        _guidedTutorialSystem.SyncAndUpdate(session);
+
     public bool Update(
         GameSessionState session,
         double deltaTime,
@@ -25,7 +28,7 @@ public sealed class ServingPhaseSystem
         IRandomSource random,
         List<SoundEvent> pendingSounds)
     {
-        HandleInput(session, input, hitboxes, pendingSounds);
+        HandleInput(session, input, hitboxes, random, pendingSounds);
         if (session.Reputation <= 0 && !session.GuidedTutorial.IsActive)
         {
             session.Reputation = 0;
@@ -60,9 +63,10 @@ public sealed class ServingPhaseSystem
         GameSessionState session,
         InputState input,
         IReadOnlyList<Hitbox> hitboxes,
+        IRandomSource random,
         List<SoundEvent> pendingSounds)
     {
-        if (_interactionSystem.HandlePointerInput(session, input, hitboxes, pendingSounds))
+        if (_interactionSystem.HandlePointerInput(session, input, hitboxes, random, pendingSounds))
         {
             return;
         }

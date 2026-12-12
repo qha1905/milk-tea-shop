@@ -116,12 +116,12 @@ public static class MenuCatalog
 
     public static IReadOnlyList<MenuItemDefinition> AllMenuItems { get; } =
     [
-        new(DrinkPearlMilkTeaId, "Trà sữa trân châu", 20, MenuItemCategory.Drink, true, "#D9A066", "#FFF8EE", "#4A2C2A"),
-        new(DrinkPeachTeaId, "Trà đào cam sả", 22, MenuItemCategory.Drink, true, "#F2994A", "#FDE2B8", "#E06D3B"),
-        new(DrinkMatchaCheeseId, "Matcha Kem Cheese", 32, MenuItemCategory.Drink, false, "#68B66D", "#FFF8EE", "#3E7B43"),
-        new(SnackFriedFishBallsId, "Cá viên chiên", 18, MenuItemCategory.Snack, true, "#F4B942", "#FFE5A3", "#D9534F"),
-        new(SnackMixedRicePaperId, "Bánh tráng trộn", 20, MenuItemCategory.Snack, true, "#E67E22", "#FFF0D6", "#5D9C59"),
-        new(SnackCheeseFriesId, "Khoai tây lắc phô mai", 30, MenuItemCategory.Snack, false, "#F5B700", "#FFF3C4", "#D9534F")
+        new(DrinkPearlMilkTeaId, "Trà sữa trân châu", 20_000, MenuItemCategory.Drink, true, "#D9A066", "#FFF8EE", "#4A2C2A"),
+        new(DrinkPeachTeaId, "Trà đào cam sả", 22_000, MenuItemCategory.Drink, true, "#F2994A", "#FDE2B8", "#E06D3B"),
+        new(DrinkMatchaCheeseId, "Matcha Kem Cheese", 32_000, MenuItemCategory.Drink, false, "#68B66D", "#FFF8EE", "#3E7B43"),
+        new(SnackFriedFishBallsId, "Cá viên chiên", 18_000, MenuItemCategory.Snack, true, "#F4B942", "#FFE5A3", "#D9534F"),
+        new(SnackMixedRicePaperId, "Bánh tráng trộn", 20_000, MenuItemCategory.Snack, true, "#E67E22", "#FFF0D6", "#5D9C59"),
+        new(SnackCheeseFriesId, "Khoai tây lắc phô mai", 30_000, MenuItemCategory.Snack, false, "#F5B700", "#FFF3C4", "#D9534F")
     ];
 
     public static IReadOnlyList<RecipeDefinition> DrinkRecipes { get; } =
@@ -216,8 +216,8 @@ public static class MenuCatalog
     public static int GetDrinkSizeSurcharge(DrinkSize size) => size switch
     {
         DrinkSize.Small => 0,
-        DrinkSize.Medium => 4,
-        DrinkSize.Large => 8,
+        DrinkSize.Medium => 4_000,
+        DrinkSize.Large => 8_000,
         _ => 0
     };
 

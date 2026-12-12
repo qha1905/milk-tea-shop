@@ -1,7 +1,7 @@
 namespace MilkTeaShop.App.Models;
 
 /// <summary>
-/// Hiệu ứng chữ bay (ví dụ +$25) hiển thị khi phục vụ thành công hoặc có biến cố tại quầy.
+/// Hiệu ứng chữ bay (ví dụ +25.000đ) hiển thị khi phục vụ thành công hoặc có biến cố tại quầy.
 /// </summary>
 public sealed class FloatingTextState
 {

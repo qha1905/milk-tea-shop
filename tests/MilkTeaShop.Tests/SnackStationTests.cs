@@ -70,12 +70,12 @@ public class SnackStationTests
 
         var fishBalls = MenuCatalog.GetMenuItem(MenuCatalog.SnackFriedFishBallsId);
         Assert.Equal("Cá viên chiên", fishBalls.Name);
-        Assert.Equal(18, fishBalls.Price);
+        Assert.Equal(18_000, fishBalls.Price);
         Assert.Equal(MenuItemCategory.Snack, fishBalls.Category);
 
         var mixedRicePaper = MenuCatalog.GetMenuItem(MenuCatalog.SnackMixedRicePaperId);
         Assert.Equal("Bánh tráng trộn", mixedRicePaper.Name);
-        Assert.Equal(20, mixedRicePaper.Price);
+        Assert.Equal(20_000, mixedRicePaper.Price);
         Assert.Equal(MenuItemCategory.Snack, mixedRicePaper.Category);
 
         // Khách 1 xuất hiện sau 1.5s với đơn hỗn hợp 2 món: Trà sữa trân châu + Cá viên chiên
@@ -292,10 +292,34 @@ public class SnackStationTests
         Assert.True(engine.Session.SnackStation.Mixer.IsCooking);
     }
 
+    private static void SettleCustomerPayment(GameEngine engine, CustomerState customer)
+    {
+        Assert.Equal(CustomerPhase.WaitingToPay, customer.Phase);
+        ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+
+        if (engine.State == GameState.CashRegister)
+        {
+            var remaining = engine.Session.CashRegister.ChangeDue;
+            int[] desc = [20_000, 10_000, 5_000, 2_000, 1_000];
+            foreach (var denom in desc)
+            {
+                while (remaining >= denom)
+                {
+                    ClickHitbox(engine, HitboxIds.CashBill(denom));
+                    remaining -= denom;
+                }
+            }
+
+            ClickHitbox(engine, HitboxIds.ConfirmChangeButton);
+        }
+
+        Assert.Equal(GameState.Playing, engine.State);
+    }
+
     [Fact]
     public void MixedTwoItemOrder_DeliverSnackThenDrink_ShowsGreenTickAndPaysTotalWithRoundedTip()
     {
-        // Khách gọi 2 món: Trà sữa trân châu Size S ($20) + Cá viên chiên ($18)
+        // Khách gọi 2 món: Trà sữa trân châu Size S (20k) + Cá viên chiên (18k)
         var engine = CreateStartedEngine(new SequenceRandomSource([0.1], [0, 0, 0, 2]));
         AdvanceSeconds(engine, 1.5);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
@@ -315,26 +339,27 @@ public class SnackStationTests
         var partialBatch = engine.Render();
         Assert.Contains(partialBatch.Commands, c => c.Kind == RenderCommandKind.Circle && c.Fill == "#4CAF50" && c.Radius == 9);
 
-        // Pha và giao Trà sữa trân châu để hoàn thành đơn ($20 + $18 = $38, Tip 25% = 9.5 -> 10 => $48)
+        // Pha và giao Trà sữa trân châu để hoàn thành đơn (20k + 18k = 38k, Tip 25% = 9.5k -> 10k => 48.000đ)
         BrewDrink(engine, MenuCatalog.DrinkPearlMilkTeaId);
         Assert.True(customer.PatienceRatio >= 0.60);
         ClickHitbox(engine, HitboxIds.DrinkCounterSlot(0));
         ClickHitbox(engine, HitboxIds.CustomerSlot(customer.SlotIndex));
+        SettleCustomerPayment(engine, customer);
 
         Assert.Null(engine.Session.CustomerSlots[customer.SlotIndex]);
-        Assert.Equal(48, engine.Session.Money);
-        Assert.Equal(48, engine.Session.DayRevenue);
+        Assert.Equal(48_000, engine.Session.Money);
+        Assert.Equal(48_000, engine.Session.DayRevenue);
         Assert.Equal(1, engine.Session.CustomersServed);
 
         var finalBatch = engine.Render();
         Assert.Contains(SoundEvent.ServeSuccess, finalBatch.SoundEvents);
-        Assert.Contains(finalBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "+$48");
+        Assert.Contains(finalBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "+48.000đ");
     }
 
     [Fact]
     public void WarmingTray_DragAndDrop_RendersDraggedSnackFollowingPointer_AndDeliversToCustomerOrTrash()
     {
-        // Khách gọi Bánh tráng trộn ($20, index 3)
+        // Khách gọi Bánh tráng trộn (20k, index 3)
         var engine = CreateStartedEngine(new SequenceRandomSource([0.5], [0, 3]));
         AdvanceSeconds(engine, 1.5);
         var customer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
@@ -351,11 +376,13 @@ public class SnackStationTests
         Assert.Equal(1, engine.Session.SnackStation.WarmingTrayCount);
         Assert.Null(engine.Session.SnackStation.WarmingTraySlots[1]);
 
-        // Kéo slot 0 (Bánh tráng trộn) thả lên Customer
+        // Kéo slot 0 (Bánh tráng trộn) thả lên Customer -> khách gọi tính tiền -> thu tiền/thối tiền
         DragHitboxTo(engine, HitboxIds.WarmingTraySlot(0), HitboxIds.CustomerSlot(customer.SlotIndex));
         Assert.Equal(0, engine.Session.SnackStation.WarmingTrayCount);
+        SettleCustomerPayment(engine, customer);
+
         Assert.Null(engine.Session.CustomerSlots[customer.SlotIndex]);
-        Assert.Equal(25, engine.Session.Money);
+        Assert.Equal(25_000, engine.Session.Money);
         Assert.Contains(SoundEvent.ServeSuccess, engine.Render().SoundEvents);
     }
 

@@ -8,6 +8,7 @@ public enum GameState
     Menu,
     Tutorial,
     Playing,
+    CashRegister,
     Paused,
     RecipeBook,
     Shop,

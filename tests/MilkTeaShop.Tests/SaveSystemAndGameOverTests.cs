@@ -192,24 +192,24 @@ public class SaveSystemAndGameOverTests
         StartNewGameIntoPlaying(engine);
         Assert.NotNull(storage.Load(GameConstants.SaveStorageKey));
 
-        // Chuẩn bị cuối ngày 1: tiền đủ mua nâng cấp, Reputation = 3
-        engine.Session.Money = 400;
+        // Chuẩn bị cuối ngày 1: tiền đủ mua nâng cấp (400.000đ), Reputation = 3
+        engine.Session.Money = 400_000;
         engine.Session.Reputation = 3;
         engine.Session.TimeRemaining = 0.05;
         engine.Update(0.05, InputState.Empty);
         Assert.Equal(GameState.Shop, engine.State);
 
         // Mua 3 nâng cấp + mở khóa Matcha Kem Cheese + bật Mute
-        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId)); // -60 => 340
-        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.SnackSpeedId)); // -60 => 280
-        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.PatienceId));   // -70 => 210
-        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockMatchaId)); // -100 => 110
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId)); // -60k => 340k
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.SnackSpeedId)); // -60k => 280k
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.PatienceId));   // -70k => 210k
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockMatchaId)); // -100k => 110k
         ClickHitbox(engine, HitboxIds.MuteButton);
         ClickHitbox(engine, HitboxIds.NextDayButton);
 
         Assert.Equal(GameState.Playing, engine.State);
         Assert.Equal(2, engine.Session.Day);
-        Assert.Equal(110, engine.Session.Money);
+        Assert.Equal(110_000, engine.Session.Money);
         Assert.Equal(4, engine.Session.Reputation);
 
         // Mô phỏng tải lại trang với GameEngine mới đọc từ cùng IStorageAdapter
@@ -219,7 +219,7 @@ public class SaveSystemAndGameOverTests
 
         Assert.Equal(GameState.Playing, reloadedEngine.State);
         Assert.Equal(2, reloadedEngine.Session.Day);
-        Assert.Equal(110, reloadedEngine.Session.Money);
+        Assert.Equal(110_000, reloadedEngine.Session.Money);
         Assert.Equal(4, reloadedEngine.Session.Reputation);
         Assert.Equal(1, reloadedEngine.Session.DrinkSpeedUpgradeLevel);
         Assert.Equal(1, reloadedEngine.Session.SnackSpeedUpgradeLevel);
@@ -256,28 +256,28 @@ public class SaveSystemAndGameOverTests
 
         StartNewGameIntoPlaying(engine);
 
-        // Chuyển sang Shop cuối Ngày 1, mua nâng cấp + mở khóa món, sang Ngày 2 với $140 và 4 Tim
-        engine.Session.Money = 300;
+        // Chuyển sang Shop cuối Ngày 1, mua nâng cấp + mở khóa món, sang Ngày 2 với 140.000đ và 4 Tim
+        engine.Session.Money = 300_000;
         engine.Session.Reputation = 3;
         engine.Session.TimeRemaining = 0.05;
         engine.Update(0.05, InputState.Empty);
         Assert.Equal(GameState.Shop, engine.State);
 
-        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId)); // -60 => 240
-        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockMatchaId)); // -100 => 140
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.DrinkSpeedId)); // -60k => 240k
+        ClickHitbox(engine, HitboxIds.UpgradeButton(UpgradeCatalog.UnlockMatchaId)); // -100k => 140k
         ClickHitbox(engine, HitboxIds.NextDayButton);
 
         Assert.Equal(GameState.Playing, engine.State);
         Assert.Equal(2, engine.Session.Day);
-        Assert.Equal(140, engine.Session.Money);
+        Assert.Equal(140_000, engine.Session.Money);
         Assert.Equal(4, engine.Session.Reputation);
 
         // Giữa Ngày 2 có thay đổi tiền/khách/quầy rồi chạm 0 Tim -> GameOver
         AdvanceSeconds(engine, 1.5);
         var c1 = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
         AdvanceUntilSeated(engine, c1);
-        engine.Session.Money = 215;
-        engine.Session.DayRevenue = 75;
+        engine.Session.Money = 215_000;
+        engine.Session.DayRevenue = 75_000;
         engine.Session.CustomersServed = 3;
         engine.Session.DrinkStation.DrinkCounterSlots[0] = MenuCatalog.DrinkPearlMilkTeaId;
         engine.Session.Reputation = 1;
@@ -290,7 +290,7 @@ public class SaveSystemAndGameOverTests
 
         Assert.Equal(GameState.Playing, engine.State);
         Assert.Equal(2, engine.Session.Day);
-        Assert.Equal(140, engine.Session.Money);
+        Assert.Equal(140_000, engine.Session.Money);
         Assert.Equal(4, engine.Session.Reputation);
         Assert.Equal(1, engine.Session.DrinkSpeedUpgradeLevel);
         Assert.Contains(MenuCatalog.DrinkMatchaCheeseId, engine.Session.UnlockedMenuItemIds);
@@ -310,7 +310,7 @@ public class SaveSystemAndGameOverTests
         AdvanceSeconds(engine, 0.1);
         Assert.Equal(GameState.GameOver, engine.State);
 
-        // 2. Chọn Chơi lại từ đầu -> xóa bản lưu qua IStorageAdapter và bắt đầu Ngày 1 với $0, 5 Tim
+        // 2. Chọn Chơi lại từ đầu -> xóa bản lưu qua IStorageAdapter và bắt đầu Ngày 1 với 0đ, 5 Tim
         ClickHitbox(engine, HitboxIds.RestartRunButton);
 
         Assert.Null(storage.Load(GameConstants.SaveStorageKey));
@@ -376,6 +376,19 @@ public class SaveSystemAndGameOverTests
         ClickHitbox(engine, HitboxIds.RecipeBookButton);
         AssertBatchValid(engine.Render());
         ClickHitbox(engine, HitboxIds.CloseRecipeBookButton);
+
+        // Mở Tủ tiền thối (CashRegister) và kiểm tra toàn bộ hitbox hợp lệ trong 1280x720
+        AdvanceSeconds(engine, 1.5);
+        var payingCustomer = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        payingCustomer.Phase = CustomerPhase.WaitingToPay;
+        payingCustomer.PaidAmount = 50_000;
+        ClickHitbox(engine, HitboxIds.CustomerSlot(payingCustomer.SlotIndex));
+        Assert.Equal(GameState.CashRegister, engine.State);
+        AssertBatchValid(engine.Render());
+        ClickHitbox(engine, HitboxIds.CashBill(20_000));
+        ClickHitbox(engine, HitboxIds.CashBill(10_000));
+        ClickHitbox(engine, HitboxIds.ConfirmChangeButton);
+        Assert.Equal(GameState.Playing, engine.State);
 
         engine.Session.TimeRemaining = 0.05;
         engine.Update(0.05, InputState.Empty);
