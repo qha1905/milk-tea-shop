@@ -4,10 +4,10 @@
 
 **Blocked by:** 05: Pause, Recipe Book, Nút Mute & Web Audio API
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Tự động lưu `SaveData` dạng JSON vào `LocalStorage` qua `IStorageAdapter` sau mỗi ngày (kết thúc **Shop Phase** sang ngày mới), lưu đủ `Day`, `Money`, `Reputation`, cấp nâng cấp, món mở khóa và trạng thái Mute; xử lý an toàn nếu dữ liệu lưu bị hỏng hoặc không tồn tại.
-- [ ] Màn `Menu` hiển thị nút **Tiếp tục** khi có bản lưu hợp lệ và nạp lại đúng toàn bộ tiến trình khi người chơi chọn; chọn **Chơi mới** khởi tạo lại run sạch từ Ngày 1.
-- [ ] Khi **Reputation** giảm về `0` trong **Serving Phase**, game chuyển ngay sang trạng thái `GameOver` và dừng ca phục vụ.
-- [ ] Tại màn `GameOver`, chọn **Thử lại ngày hiện tại** khôi phục đúng trạng thái đầu ngày đã lưu để chơi lại ca đó; chọn **Chơi lại từ đầu** xóa bản lưu và bắt đầu lại từ Ngày 1 với 5 Tim và `$0`.
-- [ ] Toàn bộ kịch bản Save/Load và `GameOver` được kiểm chứng qua seam `GameEngine` với `InMemoryStorageAdapter`; toàn bộ giải pháp không còn `// TODO` hay placeholder, qua sạch `dotnet test`, `dotnet build` và chạy phục vụ thành công trên `localhost` qua `dotnet run`.
+- [x] Tự động lưu `SaveData` dạng JSON vào `LocalStorage` qua `IStorageAdapter` sau mỗi ngày (kết thúc **Shop Phase** sang ngày mới), lưu đủ `Day`, `Money`, `Reputation`, cấp nâng cấp, món mở khóa và trạng thái Mute; xử lý an toàn nếu dữ liệu lưu bị hỏng hoặc không tồn tại.
+- [x] Màn `Menu` hiển thị nút **Tiếp tục** khi có bản lưu hợp lệ và nạp lại đúng toàn bộ tiến trình khi người chơi chọn; chọn **Chơi mới** khởi tạo lại run sạch từ Ngày 1.
+- [x] Khi **Reputation** giảm về `0` trong **Serving Phase**, game chuyển ngay sang trạng thái `GameOver` và dừng ca phục vụ.
+- [x] Tại màn `GameOver`, chọn **Thử lại ngày hiện tại** khôi phục đúng trạng thái đầu ngày đã lưu để chơi lại ca đó; chọn **Chơi lại từ đầu** xóa bản lưu và bắt đầu lại từ Ngày 1 với 5 Tim và `$0`.
+- [x] Toàn bộ kịch bản Save/Load và `GameOver` được kiểm chứng qua seam `GameEngine` với `InMemoryStorageAdapter`; toàn bộ giải pháp không còn `// TODO` hay placeholder, qua sạch `dotnet test`, `dotnet build` và chạy phục vụ thành công trên `localhost` qua `dotnet run`.
