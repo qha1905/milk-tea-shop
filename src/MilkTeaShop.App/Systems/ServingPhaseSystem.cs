@@ -50,6 +50,15 @@ public sealed class ServingPhaseSystem
         }
 
         session.ElapsedVisualTime += stepDelta;
+        if (session.LiveFeedbackBannerTimer > 0)
+        {
+            session.LiveFeedbackBannerTimer = Math.Max(0, session.LiveFeedbackBannerTimer - stepDelta);
+            if (session.LiveFeedbackBannerTimer <= 0)
+            {
+                session.LiveFeedbackBannerText = null;
+            }
+        }
+
         _customerSystem.Update(session, stepDelta, random, pendingSounds, _guidedTutorialSystem);
         _onlineOrderSystem.Update(session, stepDelta, random, pendingSounds);
         _drinkStationSystem.Update(session, stepDelta, pendingSounds);
@@ -80,6 +89,43 @@ public sealed class ServingPhaseSystem
             if (!hitbox.Contains(input.PointerX, input.PointerY))
             {
                 continue;
+            }
+
+            if (HitboxIds.TryParseIndex(hitbox.Id, HitboxIds.DrinkStepPrefix, out var stepIndex)
+                && Enum.IsDefined(typeof(DrinkIngredientStep), stepIndex))
+            {
+                _drinkStationSystem.TrySelectStep(session, (DrinkIngredientStep)stepIndex, pendingSounds);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.OrderScrollUpButton)
+            {
+                session.OrderListScrollOffset = Math.Max(0, session.OrderListScrollOffset - 1);
+                pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.OrderScrollDownButton)
+            {
+                var maxOffset = Math.Max(0, session.GetActiveOrderQueue().Count - 3);
+                session.OrderListScrollOffset = Math.Min(maxOffset, session.OrderListScrollOffset + 1);
+                pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.OnlineScrollUpButton)
+            {
+                session.OnlineOrderScrollOffset = Math.Max(0, session.OnlineOrderScrollOffset - 1);
+                pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.OnlineScrollDownButton)
+            {
+                var maxOffset = Math.Max(0, session.OnlineOrderSlots.Length - 1);
+                session.OnlineOrderScrollOffset = Math.Min(maxOffset, session.OnlineOrderScrollOffset + 1);
+                pendingSounds.Add(SoundEvent.Click);
+                return;
             }
 
             if (HitboxIds.TryParseSuffix(hitbox.Id, HitboxIds.IngredientPrefix, out var ingredientId))

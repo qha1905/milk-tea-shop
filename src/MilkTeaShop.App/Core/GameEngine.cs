@@ -20,6 +20,7 @@ public sealed class GameEngine
     private InputState _lastInput = InputState.Empty;
     private GameState _tutorialReturnState = GameState.Playing;
     private GameState _musicReturnState = GameState.Playing;
+    private GameState _feedbackReturnState = GameState.Playing;
     private double _midDayAutoSaveTimer;
     private ProgressSaveSnapshot? _lastSavedSnapshot;
 
@@ -73,7 +74,8 @@ public sealed class GameEngine
         }
 
         var isInShop = State == GameState.Shop
-            || (State == GameState.MusicPlayer && _musicReturnState == GameState.Shop);
+            || (State == GameState.MusicPlayer && _musicReturnState == GameState.Shop)
+            || (State == GameState.Feedback && _feedbackReturnState == GameState.Shop);
         _saveSystem.SaveMidDay(_storage, Session, isInShop);
         _lastSavedSnapshot = CaptureSnapshot(isInShop);
         _midDayAutoSaveTimer = 0;
@@ -93,6 +95,7 @@ public sealed class GameEngine
             or GameState.RecipeBook
             or GameState.Shop
             or GameState.MusicPlayer
+            or GameState.Feedback
             || (State == GameState.Tutorial && _tutorialReturnState == GameState.Playing);
     }
 
@@ -156,6 +159,13 @@ public sealed class GameEngine
         {
             Session.ElapsedVisualTime += clampedDelta;
             HandleMusicPlayerInput(input);
+            return;
+        }
+
+        if (State == GameState.Feedback)
+        {
+            Session.ElapsedVisualTime += clampedDelta;
+            HandleFeedbackInput(input);
             return;
         }
 
@@ -316,6 +326,15 @@ public sealed class GameEngine
                 return true;
             }
 
+            if (hitbox.Id == HitboxIds.HudFeedbackButton)
+            {
+                _feedbackReturnState = GameState.Playing;
+                Session.UnreadFeedbackCount = 0;
+                Session.FeedbackScrollOffset = 0;
+                EnterServingOverlay(GameState.Feedback);
+                return true;
+            }
+
             if (hitbox.Id == HitboxIds.HudTutorialButton)
             {
                 _tutorialReturnState = GameState.Playing;
@@ -428,6 +447,44 @@ public sealed class GameEngine
         }
     }
 
+    private void HandleFeedbackInput(InputState input)
+    {
+        if (!input.JustPressed)
+        {
+            return;
+        }
+
+        foreach (var hitbox in _renderer.GetFeedbackHitboxes())
+        {
+            if (!hitbox.Contains(input.PointerX, input.PointerY))
+            {
+                continue;
+            }
+
+            if (hitbox.Id == HitboxIds.CloseFeedbackButton)
+            {
+                State = _feedbackReturnState;
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.FeedbackScrollUpButton)
+            {
+                Session.FeedbackScrollOffset = Math.Max(0, Session.FeedbackScrollOffset - 1);
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+
+            if (hitbox.Id == HitboxIds.FeedbackScrollDownButton)
+            {
+                var maxOffset = Math.Max(0, Session.CustomerFeedbacks.Count - 4);
+                Session.FeedbackScrollOffset = Math.Min(maxOffset, Session.FeedbackScrollOffset + 1);
+                _pendingSounds.Add(SoundEvent.Click);
+                return;
+            }
+        }
+    }
+
     private void EnterServingOverlay(GameState overlayState)
     {
         Session.ServingInteraction.IsDragging = false;
@@ -460,6 +517,16 @@ public sealed class GameEngine
             {
                 _musicReturnState = GameState.Shop;
                 State = GameState.MusicPlayer;
+                _pendingSounds.Add(SoundEvent.Click);
+                return true;
+            }
+
+            if (hitbox.Id == HitboxIds.HudFeedbackButton)
+            {
+                _feedbackReturnState = GameState.Shop;
+                Session.UnreadFeedbackCount = 0;
+                Session.FeedbackScrollOffset = 0;
+                State = GameState.Feedback;
                 _pendingSounds.Add(SoundEvent.Click);
                 return true;
             }
@@ -687,7 +754,8 @@ public sealed class GameEngine
             tutorialFromMenu: _tutorialReturnState == GameState.Menu,
             isFirstTimeTutorial: !HasSeenTutorial && _tutorialReturnState == GameState.Playing,
             musicFromShop: _musicReturnState == GameState.Shop,
-            saveSummaryText: SaveSummaryText);
+            saveSummaryText: SaveSummaryText,
+            feedbackFromShop: _feedbackReturnState == GameState.Shop);
     }
 
     private static double ClampDeltaTime(double deltaTime) =>

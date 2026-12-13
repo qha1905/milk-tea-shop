@@ -61,6 +61,29 @@ public sealed class GameSessionState
     public GuidedTutorialState GuidedTutorial { get; } = new();
     public TutorialVideoState TutorialVideo { get; } = new();
     public List<FloatingTextState> FloatingTexts { get; } = [];
+    public List<CustomerFeedbackEntry> CustomerFeedbacks { get; } = [];
+    public int NextFeedbackId { get; set; } = 1;
+    public int UnreadFeedbackCount { get; set; }
+    public int OrderListScrollOffset { get; set; }
+    public int OnlineOrderScrollOffset { get; set; }
+    public int FeedbackScrollOffset { get; set; }
+    public string? LiveFeedbackBannerText { get; set; }
+    public bool LiveFeedbackBannerIsRoast { get; set; }
+    public double LiveFeedbackBannerTimer { get; set; }
+
+    public void AddFeedback(CustomerFeedbackEntry entry)
+    {
+        CustomerFeedbacks.Insert(0, entry);
+        if (CustomerFeedbacks.Count > 40)
+        {
+            CustomerFeedbacks.RemoveAt(CustomerFeedbacks.Count - 1);
+        }
+
+        UnreadFeedbackCount++;
+        LiveFeedbackBannerText = $"{entry.CustomerName} ({entry.Rating}★): \"{entry.Comment}\"";
+        LiveFeedbackBannerIsRoast = entry.IsAngryRoast;
+        LiveFeedbackBannerTimer = entry.IsAngryRoast ? 4.2 : 2.8;
+    }
 
     public bool IsKitchenBusy =>
         DrinkStation.IsBrewing || SnackStation.ActiveCookingCount > 0;
@@ -101,6 +124,9 @@ public sealed class GameSessionState
         ShopExpansionLevel = 0;
         TotalCustomersServed = 0;
         TotalOnlineOrdersCompleted = 0;
+        CustomerFeedbacks.Clear();
+        NextFeedbackId = 1;
+        UnreadFeedbackCount = 0;
 
         UnlockedMenuItemIds.Clear();
         UnlockedMenuItemIds.UnionWith(MenuCatalog.GetDefaultUnlockedIds());
@@ -158,5 +184,10 @@ public sealed class GameSessionState
         CashRegister.Reset();
         GuidedTutorial.ResetInactive();
         FloatingTexts.Clear();
+        OrderListScrollOffset = 0;
+        OnlineOrderScrollOffset = 0;
+        FeedbackScrollOffset = 0;
+        LiveFeedbackBannerText = null;
+        LiveFeedbackBannerTimer = 0;
     }
 }

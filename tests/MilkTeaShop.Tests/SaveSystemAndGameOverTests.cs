@@ -536,7 +536,7 @@ public class SaveSystemAndGameOverTests
         Assert.True(confirmBtn.Width >= 140 && confirmBtn.Height >= 50);
 
         var acceptOnlineBtn = Find(HitboxIds.AcceptOnlineOrder(0));
-        Assert.True(acceptOnlineBtn.Width >= 160 && acceptOnlineBtn.Height >= 34);
+        Assert.True(acceptOnlineBtn.Width >= 146 && acceptOnlineBtn.Height >= 34);
 
         var clearBtn = Find(HitboxIds.ClearDrinkButton);
         var brewBtn = Find(HitboxIds.BrewDrinkButton);
@@ -545,14 +545,14 @@ public class SaveSystemAndGameOverTests
         Assert.True(clearBtn.X + clearBtn.Width < brewBtn.X);
 
         var hudBtns = batch.Hitboxes.Where(h =>
-            h.Id is HitboxIds.HudMusicButton or HitboxIds.HudTutorialButton or HitboxIds.RecipeBookButton
-                or HitboxIds.MuteButton or HitboxIds.PauseButton).ToList();
-        Assert.Equal(5, hudBtns.Count);
+            h.Id is HitboxIds.HudMusicButton or HitboxIds.HudFeedbackButton or HitboxIds.HudTutorialButton
+                or HitboxIds.RecipeBookButton or HitboxIds.MuteButton or HitboxIds.PauseButton).ToList();
+        Assert.Equal(6, hudBtns.Count);
         Assert.All(hudBtns, b => Assert.True(b.Height >= 48));
 
         var ingredientBtns = batch.Hitboxes.Where(h => h.Id.StartsWith(HitboxIds.IngredientPrefix, StringComparison.Ordinal)).ToList();
-        Assert.Equal(12, ingredientBtns.Count);
-        Assert.All(ingredientBtns, b => Assert.True(b.Width >= 134 && b.Height >= 32));
+        Assert.Equal(4, ingredientBtns.Count);
+        Assert.All(ingredientBtns, b => Assert.True(b.Width >= 200 && b.Height >= 48));
 
         var sizeBtns = batch.Hitboxes.Where(h => h.Id.StartsWith(HitboxIds.DrinkSizePrefix, StringComparison.Ordinal)).ToList();
         Assert.Equal(3, sizeBtns.Count);

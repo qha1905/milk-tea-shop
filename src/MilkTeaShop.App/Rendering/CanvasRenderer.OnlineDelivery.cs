@@ -5,64 +5,67 @@ namespace MilkTeaShop.App.Rendering;
 
 public sealed partial class CanvasRenderer
 {
-    private const double OnlinePanelX = 822.0;
+    private const double OnlinePanelX = 916.0;
     private const double OnlinePanelY = 72.0;
-    private const double OnlinePanelWidth = 184.0;
+    private const double OnlinePanelWidth = 166.0;
     private const double OnlinePanelHeight = 272.0;
 
-    private static Hitbox GetOnlineOrderCardHitbox(int slotIndex) =>
-        new(HitboxIds.OnlineOrderSlot(slotIndex), 828.0, 109.0 + slotIndex * 117.0, 172.0, 112.0);
+    private static readonly Hitbox OnlineScrollUpHitbox = new(HitboxIds.OnlineScrollUpButton, OnlinePanelX + 114, OnlinePanelY + 6, 22, 20);
+    private static readonly Hitbox OnlineScrollDownHitbox = new(HitboxIds.OnlineScrollDownButton, OnlinePanelX + 139, OnlinePanelY + 6, 22, 20);
 
-    private static Hitbox GetAcceptOnlineOrderHitbox(int slotIndex) =>
-        new(HitboxIds.AcceptOnlineOrder(slotIndex), 833.0, 183.0 + slotIndex * 117.0, 162.0, 34.0);
+    private static Hitbox GetOnlineOrderCardHitbox(int visualIndex) =>
+        new(HitboxIds.OnlineOrderSlot(visualIndex), OnlinePanelX + 5.0, 108.0 + visualIndex * 116.0, OnlinePanelWidth - 10.0, 112.0);
+
+    private static Hitbox GetOnlineOrderCardHitboxForSlot(int slotIndex, int visualIndex) =>
+        new(HitboxIds.OnlineOrderSlot(slotIndex), OnlinePanelX + 5.0, 108.0 + visualIndex * 116.0, OnlinePanelWidth - 10.0, 112.0);
+
+    private static Hitbox GetAcceptOnlineOrderHitbox(int slotIndex, int visualIndex) =>
+        new(HitboxIds.AcceptOnlineOrder(slotIndex), OnlinePanelX + 10.0, 182.0 + visualIndex * 116.0, OnlinePanelWidth - 20.0, 34.0);
 
     private static void RenderOnlineDeliveryZone(RenderContext ctx)
     {
         var session = ctx.Session;
         var slots = session.OnlineOrderSlots;
 
+        ctx.AddHitbox(OnlineScrollUpHitbox);
+        ctx.AddHitbox(OnlineScrollDownHitbox);
+
         if (ctx.ShouldDraw)
         {
-            // Khung Quầy Nhận Đơn Online (ShopeeFood, GrabFood, Xanh SM, BeFood)
-            ctx.Draw(RenderCommand.DrawRoundRect(OnlinePanelX, OnlinePanelY, OnlinePanelWidth, OnlinePanelHeight, 15, "#FFFDF9", "#8C5A3C", 2.0));
-            ctx.Draw(RenderCommand.DrawRoundRect(OnlinePanelX, OnlinePanelY, OnlinePanelWidth, 32, 13, "#4A2E20", "#4A2E20", 1));
-            ctx.Draw(RenderCommand.DrawText("SHIPPER ONLINE", OnlinePanelX + 10, OnlinePanelY + 16, UiFont("700 11px"), "#FFF8EE", "left", "middle"));
+            // Khung Quầy Nhận Đơn Online thu gọn gọn gàng (x = 916..1082) + nút cuộn ▲/▼
+            ctx.Draw(RenderCommand.DrawRoundRect(OnlinePanelX, OnlinePanelY, OnlinePanelWidth, OnlinePanelHeight, 14, "#F5FBFD", "#2B7A9B", 2.0));
+            ctx.Draw(RenderCommand.DrawRoundRect(OnlinePanelX, OnlinePanelY, OnlinePanelWidth, 32, 12, "#1E5F7A", "#1E5F7A", 1));
+            ctx.Draw(RenderCommand.DrawText($"SHIP ({session.ActiveOnlineOrderCount}/{slots.Length})", OnlinePanelX + 8, OnlinePanelY + 16, UiFont("700 11px"), "#FFFFFF", "left", "middle"));
 
-            // 4 chấm màu đại diện ShopeeFood, GrabFood, Xanh SM, BeFood + bộ đếm
-            string[] brandDots = ["#EE4D2D", "#00B14F", "#00B8C8", "#FFC400"];
-            for (var d = 0; d < brandDots.Length; d++)
-            {
-                ctx.Draw(RenderCommand.DrawCircle(OnlinePanelX + 114 + d * 8.5, OnlinePanelY + 16, 3.0, brandDots[d]));
-            }
-
-            ctx.Draw(RenderCommand.DrawRoundRect(OnlinePanelX + 148, OnlinePanelY + 7, 29, 18, 6, "#7A523E"));
-            ctx.Draw(RenderCommand.DrawText(
-                $"{session.ActiveOnlineOrderCount}/{slots.Length}",
-                OnlinePanelX + 162.5,
-                OnlinePanelY + 16,
-                UiFont("700 10px"),
-                "#FDE2B8",
-                "center",
-                "middle"));
+            var upHover = ctx.IsHovered(OnlineScrollUpHitbox);
+            var downHover = ctx.IsHovered(OnlineScrollDownHitbox);
+            ctx.Draw(RenderCommand.DrawRoundRect(OnlineScrollUpHitbox.X, OnlineScrollUpHitbox.Y, OnlineScrollUpHitbox.Width, OnlineScrollUpHitbox.Height, 5, upHover ? "#4FA9CE" : "#3484A5"));
+            ctx.Draw(RenderCommand.DrawText("▲", OnlineScrollUpHitbox.X + 11, OnlineScrollUpHitbox.Y + 10, UiFont("700 10px"), "#FFFFFF", "center", "middle"));
+            ctx.Draw(RenderCommand.DrawRoundRect(OnlineScrollDownHitbox.X, OnlineScrollDownHitbox.Y, OnlineScrollDownHitbox.Width, OnlineScrollDownHitbox.Height, 5, downHover ? "#4FA9CE" : "#3484A5"));
+            ctx.Draw(RenderCommand.DrawText("▼", OnlineScrollDownHitbox.X + 11, OnlineScrollDownHitbox.Y + 10, UiFont("700 10px"), "#FFFFFF", "center", "middle"));
         }
 
-        for (var i = 0; i < slots.Length; i++)
+        var maxOffset = Math.Max(0, slots.Length - 2);
+        var offset = Math.Clamp(session.OnlineOrderScrollOffset, 0, maxOffset);
+
+        for (var v = 0; v < 2 && offset + v < slots.Length; v++)
         {
-            var order = slots[i];
-            var cardBox = GetOnlineOrderCardHitbox(i);
+            var slotIndex = offset + v;
+            var order = slots[slotIndex];
+            var cardBox = GetOnlineOrderCardHitboxForSlot(slotIndex, v);
 
             if (order is null)
             {
                 if (ctx.ShouldDraw)
                 {
-                    RenderEmptyOnlineSlot(ctx, cardBox, i);
+                    RenderEmptyOnlineSlot(ctx, cardBox, slotIndex);
                 }
                 continue;
             }
 
             if (order.IsPendingAccept)
             {
-                var acceptBox = GetAcceptOnlineOrderHitbox(i);
+                var acceptBox = GetAcceptOnlineOrderHitbox(slotIndex, v);
                 ctx.AddHitbox(acceptBox);
                 if (ctx.ShouldDraw)
                 {

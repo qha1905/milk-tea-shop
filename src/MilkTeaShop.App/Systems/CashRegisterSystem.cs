@@ -158,6 +158,12 @@ public sealed class CashRegisterSystem
         var slot = register.CustomerSlotIndex;
         if (slot >= 0 && slot < session.CustomerSlots.Length && session.CustomerSlots[slot] is { } customer)
         {
+            var summary = CustomerFeedbackCatalog.FormatOrderShortSummary(customer.Order);
+            var feedbackKind = customer.PatienceRatio >= GameConstants.TipThresholdRatio
+                ? CustomerFeedbackKind.GreatServed
+                : CustomerFeedbackKind.SlowServed;
+            CustomerFeedbackCatalog.CreateEntry(session, feedbackKind, summary, new SystemRandomSource());
+
             var tableX = 372.0 + slot * 174.0;
             CompleteCustomerPayment(session, customer, tableX, 130.0, pendingSounds);
         }

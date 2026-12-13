@@ -37,6 +37,33 @@ public sealed class DrinkStationSystem
         PlaceFinishedDrinkOnCounter(station, session.DrinkCounterCapacity, pendingSounds);
     }
 
+    public static bool CanAccessStep(DrinkStationState station, DrinkIngredientStep step) => step switch
+    {
+        DrinkIngredientStep.Base => true,
+        DrinkIngredientStep.Mix => station.SelectedBaseId is not null,
+        DrinkIngredientStep.Topping => station.SelectedBaseId is not null && station.SelectedMixId is not null,
+        _ => false
+    };
+
+    public void TrySelectStep(GameSessionState session, DrinkIngredientStep step, List<SoundEvent> pendingSounds)
+    {
+        var station = session.DrinkStation;
+        if (CanAccessStep(station, step))
+        {
+            station.ActiveStep = step;
+            station.WarningMessage = null;
+            station.WarningTimer = 0;
+            pendingSounds.Add(SoundEvent.Click);
+            return;
+        }
+
+        station.WarningMessage = step == DrinkIngredientStep.Mix
+            ? "Chọn Cốt trà trước!"
+            : "Chọn Pha nền trước!";
+        station.WarningTimer = 1.4;
+        pendingSounds.Add(SoundEvent.CustomerAngry);
+    }
+
     public void SelectIngredient(GameSessionState session, string ingredientId, List<SoundEvent> pendingSounds)
     {
         var ingredient = MenuCatalog.GetIngredient(ingredientId);
@@ -48,11 +75,31 @@ public sealed class DrinkStationSystem
         {
             case IngredientGroup.Base:
                 station.SelectedBaseId = ingredient.Id;
+                // Chọn xong Cốt trà -> tự chuyển sang trang Pha nền
+                station.ActiveStep = DrinkIngredientStep.Mix;
                 break;
+
             case IngredientGroup.Mix:
+                if (station.SelectedBaseId is null)
+                {
+                    station.WarningMessage = "Chọn Cốt trà trước!";
+                    station.WarningTimer = 1.4;
+                    pendingSounds.Add(SoundEvent.CustomerAngry);
+                    return;
+                }
                 station.SelectedMixId = ingredient.Id;
+                // Chọn xong Pha nền -> tự chuyển sang trang Topping
+                station.ActiveStep = DrinkIngredientStep.Topping;
                 break;
+
             case IngredientGroup.Topping:
+                if (station.SelectedBaseId is null || station.SelectedMixId is null)
+                {
+                    station.WarningMessage = station.SelectedBaseId is null ? "Chọn Cốt trà trước!" : "Chọn Pha nền trước!";
+                    station.WarningTimer = 1.4;
+                    pendingSounds.Add(SoundEvent.CustomerAngry);
+                    return;
+                }
                 station.SelectedToppingId = ingredient.Id;
                 break;
         }

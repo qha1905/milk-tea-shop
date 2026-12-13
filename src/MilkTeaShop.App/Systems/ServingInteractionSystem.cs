@@ -206,6 +206,11 @@ public sealed class ServingInteractionSystem
 
         var centerX = customerHitbox.X + customerHitbox.Width / 2;
         var textY = customerHitbox.Y + 45;
+        var summary = CustomerFeedbackCatalog.FormatOrderShortSummary(customer.Order);
+        var feedbackKind = customer.PatienceRatio >= GameConstants.TipThresholdRatio
+            ? CustomerFeedbackKind.GreatServed
+            : CustomerFeedbackKind.SlowServed;
+        CustomerFeedbackCatalog.CreateEntry(session, feedbackKind, summary, new SystemRandomSource());
         CashRegisterSystem.CompleteCustomerPayment(session, customer, centerX, textY, pendingSounds);
     }
 
@@ -251,6 +256,13 @@ public sealed class ServingInteractionSystem
         if (matchingItem is null)
         {
             var isWrongSize = customer.Order.Items.Any(i => i.MenuItemId == menuItemId && !i.IsCompleted);
+            var orderSummary = CustomerFeedbackCatalog.FormatOrderShortSummary(customer.Order);
+            CustomerFeedbackCatalog.CreateEntry(
+                session,
+                isWrongSize ? CustomerFeedbackKind.WrongSize : CustomerFeedbackKind.WrongItem,
+                orderSummary,
+                new SystemRandomSource());
+
             session.CustomerSlots[customerSlot] = null;
             session.CustomersLost++;
             session.Reputation = Math.Max(0, session.Reputation - 1);

@@ -3,10 +3,21 @@ using MilkTeaShop.App.Core;
 namespace MilkTeaShop.App.Models;
 
 /// <summary>
-/// Trạng thái khu vực Drink Station và Drink Counter (tối đa 2 ly).
+/// Các bước chọn nguyên liệu tuần tự tại Quầy Pha Chế: Cốt trà -> Pha nền -> Topping.
+/// </summary>
+public enum DrinkIngredientStep
+{
+    Base = 0,
+    Mix = 1,
+    Topping = 2
+}
+
+/// <summary>
+/// Trạng thái khu vực Drink Station và Drink Counter (tối đa 4 ly).
 /// </summary>
 public sealed class DrinkStationState
 {
+    public DrinkIngredientStep ActiveStep { get; set; } = DrinkIngredientStep.Base;
     public string? SelectedBaseId { get; set; }
     public string? SelectedMixId { get; set; }
     public string? SelectedToppingId { get; set; }
@@ -32,6 +43,7 @@ public sealed class DrinkStationState
 
     public void ClearSelection()
     {
+        ActiveStep = DrinkIngredientStep.Base;
         SelectedBaseId = null;
         SelectedMixId = null;
         SelectedToppingId = null;

@@ -110,6 +110,14 @@ public sealed class OnlineOrderSystem
         if (matchingItem is null)
         {
             var isWrongSize = onlineOrder.Order.Items.Any(i => i.MenuItemId == menuItemId && !i.IsCompleted);
+            var orderSummary = CustomerFeedbackCatalog.FormatOrderShortSummary(onlineOrder.Order);
+            CustomerFeedbackCatalog.CreateEntry(
+                session,
+                CustomerFeedbackKind.ShipperWrongItem,
+                orderSummary,
+                new SystemRandomSource(),
+                brandName: brand.Name);
+
             session.OnlineOrderSlots[onlineSlotIndex] = null;
             session.CustomersLost++;
             session.Reputation = Math.Max(0, session.Reputation - 1);
@@ -137,6 +145,14 @@ public sealed class OnlineOrderSystem
             ? (int)Math.Round(basePrice * GameConstants.OnlineFastDeliveryBonusRate / 1000.0, MidpointRounding.AwayFromZero) * 1000
             : 0;
         var payout = basePrice + fastBonus;
+
+        var completedSummary = CustomerFeedbackCatalog.FormatOrderShortSummary(onlineOrder.Order);
+        CustomerFeedbackCatalog.CreateEntry(
+            session,
+            onlineOrder.PatienceLevel == PatienceLevel.Green ? CustomerFeedbackKind.FastShipper : CustomerFeedbackKind.SlowServed,
+            completedSummary,
+            new SystemRandomSource(),
+            brandName: brand.Name);
 
         session.Money += payout;
         session.DayRevenue += payout;
@@ -220,6 +236,14 @@ public sealed class OnlineOrderSystem
             if (order.Patience <= 0)
             {
                 var brand = DeliveryBrandCatalog.GetBrand(order.Brand);
+                var orderSummary = CustomerFeedbackCatalog.FormatOrderShortSummary(order.Order);
+                CustomerFeedbackCatalog.CreateEntry(
+                    session,
+                    CustomerFeedbackKind.ShipperTimeout,
+                    orderSummary,
+                    new SystemRandomSource(),
+                    brandName: brand.Name);
+
                 session.OnlineOrderSlots[i] = null;
                 session.CustomersLost++;
                 session.Reputation = Math.Max(0, session.Reputation - 1);

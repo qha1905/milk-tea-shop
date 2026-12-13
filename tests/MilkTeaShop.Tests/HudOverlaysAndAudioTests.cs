@@ -59,20 +59,22 @@ public class HudOverlaysAndAudioTests
         var batch = engine.Render();
 
         var musicBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.HudMusicButton);
+        var feedbackBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.HudFeedbackButton);
         var tutorialBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.HudTutorialButton);
         var recipeBookBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.RecipeBookButton);
         var muteBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.MuteButton);
         var pauseBox = Assert.Single(batch.Hitboxes, h => h.Id == HitboxIds.PauseButton);
 
-        // Nằm trên thanh HUD (y <= 64), bên phải vùng Reputation (x <= 604) và không chồng lấn nhau
-        Hitbox[] hudButtons = [musicBox, tutorialBox, recipeBookBox, muteBox, pauseBox];
+        // Nằm trên thanh HUD (y <= 64), bên phải vùng Reputation (x <= 566) và không chồng lấn nhau
+        Hitbox[] hudButtons = [musicBox, feedbackBox, tutorialBox, recipeBookBox, muteBox, pauseBox];
         foreach (var box in hudButtons)
         {
-            Assert.True(box.X > 610);
+            Assert.True(box.X > 566);
             Assert.True(box.X + box.Width <= GameConstants.LogicalWidth);
             Assert.True(box.Y >= 0 && box.Y + box.Height <= 64);
         }
-        Assert.True(musicBox.X + musicBox.Width < tutorialBox.X);
+        Assert.True(musicBox.X + musicBox.Width < feedbackBox.X);
+        Assert.True(feedbackBox.X + feedbackBox.Width < tutorialBox.X);
         Assert.True(tutorialBox.X + tutorialBox.Width < recipeBookBox.X);
         Assert.True(recipeBookBox.X + recipeBookBox.Width < muteBox.X);
         Assert.True(muteBox.X + muteBox.Width < pauseBox.X);

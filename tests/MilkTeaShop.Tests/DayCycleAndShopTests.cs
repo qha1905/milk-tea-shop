@@ -262,15 +262,20 @@ public class DayCycleAndShopTests
         Assert.Equal(GameState.Playing, engine.State);
         Assert.Equal(2, engine.Session.Day);
 
-        // Kiểm tra hitbox Matcha, Kem Cheese không chồng lấn Clear/Brew và Khoai tây lắc phô mai xuất hiện trên Bếp Chiên
+        // Kiểm tra hitbox Matcha (tab Cốt trà) và Kem Cheese (tab Pha nền) không chồng lấn Clear/Brew và Khoai tây lắc phô mai xuất hiện trên Bếp Chiên
         var day2Batch = engine.Render();
         var matchaBox = Assert.Single(day2Batch.Hitboxes, h => h.Id == HitboxIds.Ingredient(MenuCatalog.IngMatchaId));
-        var creamCheeseBox = Assert.Single(day2Batch.Hitboxes, h => h.Id == HitboxIds.Ingredient(MenuCatalog.IngCreamCheeseId));
         var clearBox = Assert.Single(day2Batch.Hitboxes, h => h.Id == HitboxIds.ClearDrinkButton);
         var brewBox = Assert.Single(day2Batch.Hitboxes, h => h.Id == HitboxIds.BrewDrinkButton);
         Assert.True(matchaBox.Y + matchaBox.Height < clearBox.Y);
-        Assert.True(creamCheeseBox.Y + creamCheeseBox.Height < brewBox.Y);
         Assert.Contains(day2Batch.Hitboxes, h => h.Id == HitboxIds.SnackButton(MenuCatalog.SnackCheeseFriesId));
+
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngMatchaId));
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngFreshMilkId));
+        var toppingTabBatch = engine.Render();
+        var creamCheeseBox = Assert.Single(toppingTabBatch.Hitboxes, h => h.Id == HitboxIds.Ingredient(MenuCatalog.IngCreamCheeseId));
+        Assert.True(creamCheeseBox.Y + creamCheeseBox.Height < brewBox.Y);
+        ClickHitbox(engine, HitboxIds.ClearDrinkButton);
 
         // Khách đầu xuất hiện sau 1.5s gọi Matcha Kem Cheese (32k) + Khoai tây lắc phô mai (30k)
         AdvanceSeconds(engine, 1.5);

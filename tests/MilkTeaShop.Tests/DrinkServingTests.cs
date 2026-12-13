@@ -156,16 +156,32 @@ public class DrinkServingTests
     }
 
     [Fact]
-    public void DrinkStation_AllowsOrderIndependentIngredientSelection_Replacement_Clear_AndWarnsOnInvalidRecipe()
+    public void DrinkStation_EnforcesSequentialStepSelection_AllowsGoingBackToReplace_Clear_AndWarnsOnInvalidRecipe()
     {
         var engine = CreateStartedEngine();
 
-        // Chọn không theo thứ tự: Topping -> Base -> Mix
-        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngPearlId));
-        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
-        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngLemongrassOrangeId));
+        // Ban đầu đang ở Bước 1 (Cốt trà), bấm sang tab Pha nền hoặc Topping bị chặn và báo nhắc
+        Assert.Equal(DrinkIngredientStep.Base, engine.Session.DrinkStation.ActiveStep);
+        ClickHitbox(engine, HitboxIds.DrinkStep(1));
+        Assert.Equal(DrinkIngredientStep.Base, engine.Session.DrinkStation.ActiveStep);
+        Assert.Contains(engine.Render().Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Chọn Cốt trà trước!");
 
-        // Đổi cùng nhóm Base: Trà Đen -> Trà Đào
+        // Chọn Cốt trà -> tự động chuyển sang trang Pha nền (Bước 2)
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngBlackTeaId));
+        Assert.Equal(DrinkIngredientStep.Mix, engine.Session.DrinkStation.ActiveStep);
+
+        // Chưa chọn Pha nền thì chưa thể chuyển sang Topping (Bước 3)
+        ClickHitbox(engine, HitboxIds.DrinkStep(2));
+        Assert.Equal(DrinkIngredientStep.Mix, engine.Session.DrinkStation.ActiveStep);
+
+        // Chọn Pha nền -> tự động chuyển sang trang Topping (Bước 3)
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngLemongrassOrangeId));
+        Assert.Equal(DrinkIngredientStep.Topping, engine.Session.DrinkStation.ActiveStep);
+        ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngPearlId));
+
+        // Quay lại tab 1 để đổi Cốt trà: Trà Đen -> Trà Đào
+        ClickHitbox(engine, HitboxIds.DrinkStep(0));
+        Assert.Equal(DrinkIngredientStep.Base, engine.Session.DrinkStation.ActiveStep);
         ClickHitbox(engine, HitboxIds.Ingredient(MenuCatalog.IngPeachTeaId));
 
         Assert.Equal(MenuCatalog.IngPeachTeaId, engine.Session.DrinkStation.SelectedBaseId);
@@ -183,8 +199,9 @@ public class DrinkServingTests
         Assert.Contains(SoundEvent.CustomerAngry, warningBatch.SoundEvents);
         Assert.Contains(warningBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Sai công thức!");
 
-        // Bấm Xóa ly -> dọn sạch các nguyên liệu đã chọn và ẩn cảnh báo
+        // Bấm Xóa ly -> dọn sạch các nguyên liệu đã chọn, quay về Bước 1 (Cốt trà) và ẩn cảnh báo
         ClickHitbox(engine, HitboxIds.ClearDrinkButton);
+        Assert.Equal(DrinkIngredientStep.Base, engine.Session.DrinkStation.ActiveStep);
         Assert.Null(engine.Session.DrinkStation.SelectedBaseId);
         Assert.Null(engine.Session.DrinkStation.SelectedMixId);
         Assert.Null(engine.Session.DrinkStation.SelectedToppingId);

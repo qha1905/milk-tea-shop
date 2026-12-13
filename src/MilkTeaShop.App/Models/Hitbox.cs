@@ -13,17 +13,25 @@ public static class HitboxIds
     public const string TrashButton = "trash_bin";
     public const string NextDayButton = "shop_next_day";
     public const string HudMusicButton = "hud_music";
+    public const string HudFeedbackButton = "hud_feedback";
     public const string HudTutorialButton = "hud_tutorial";
     public const string RecipeBookButton = "hud_recipe_book";
     public const string MuteButton = "hud_mute";
     public const string PauseButton = "hud_pause";
     public const string CloseShopButton = "serving_close_shop";
     public const string ConfirmOrderButton = "cashier_confirm_order";
+    public const string OrderScrollUpButton = "order_scroll_up";
+    public const string OrderScrollDownButton = "order_scroll_down";
+    public const string OnlineScrollUpButton = "online_scroll_up";
+    public const string OnlineScrollDownButton = "online_scroll_down";
     public const string ResumeButton = "pause_resume";
     public const string BackToMenuButton = "pause_menu";
     public const string CloseRecipeBookButton = "recipe_book_close";
     public const string CloseTutorialButton = "tutorial_close";
     public const string CloseMusicPlayerButton = "music_close";
+    public const string CloseFeedbackButton = "feedback_close";
+    public const string FeedbackScrollUpButton = "feedback_scroll_up";
+    public const string FeedbackScrollDownButton = "feedback_scroll_down";
     public const string MusicTogglePlayButton = "music_toggle_play";
     public const string TutorialPlayPauseButton = "tutorial_play_pause";
     public const string TutorialReplayButton = "tutorial_replay";
@@ -35,6 +43,7 @@ public static class HitboxIds
 
     public const string CustomerSlotPrefix = "customer_slot_";
     public const string IngredientPrefix = "ingredient_";
+    public const string DrinkStepPrefix = "drink_step_";
     public const string DrinkSizePrefix = "drink_size_";
     public const string DrinkCounterSlotPrefix = "drink_counter_";
     public const string SnackButtonPrefix = "snack_cook_";
@@ -48,6 +57,7 @@ public static class HitboxIds
 
     public static string CustomerSlot(int slotIndex) => $"{CustomerSlotPrefix}{slotIndex}";
     public static string Ingredient(string ingredientId) => $"{IngredientPrefix}{ingredientId}";
+    public static string DrinkStep(int stepIndex) => $"{DrinkStepPrefix}{stepIndex}";
     public static string DrinkSize(DrinkSize size) => $"{DrinkSizePrefix}{MenuCatalog.GetDrinkSizeCode(size)}";
     public static string DrinkCounterSlot(int slotIndex) => $"{DrinkCounterSlotPrefix}{slotIndex}";
     public static string SnackButton(string menuItemId) => $"{SnackButtonPrefix}{menuItemId}";

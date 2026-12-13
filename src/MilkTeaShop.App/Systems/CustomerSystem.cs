@@ -34,7 +34,7 @@ public sealed class CustomerSystem
         List<SoundEvent> pendingSounds,
         GuidedTutorialSystem? guidedTutorialSystem = null)
     {
-        UpdateActiveCustomers(session, deltaTime, pendingSounds);
+        UpdateActiveCustomers(session, deltaTime, random, pendingSounds);
         UpdateSpawning(session, deltaTime, random, guidedTutorialSystem);
     }
 
@@ -82,6 +82,7 @@ public sealed class CustomerSystem
     private static void UpdateActiveCustomers(
         GameSessionState session,
         double deltaTime,
+        IRandomSource random,
         List<SoundEvent> pendingSounds)
     {
         var activeSlots = session.ActiveCustomerSlotCount;
@@ -102,6 +103,8 @@ public sealed class CustomerSystem
             customer.Patience = Math.Max(0, customer.Patience - remainingDelta);
             if (customer.Patience <= 0)
             {
+                var summary = CustomerFeedbackCatalog.FormatOrderShortSummary(customer.Order);
+                CustomerFeedbackCatalog.CreateEntry(session, CustomerFeedbackKind.WaitTimeout, summary, new SystemRandomSource());
                 session.CustomerSlots[i] = null;
                 session.CustomersLost++;
                 session.Reputation = Math.Max(0, session.Reputation - 1);

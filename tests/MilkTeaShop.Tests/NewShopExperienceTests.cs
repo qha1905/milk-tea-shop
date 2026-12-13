@@ -352,7 +352,7 @@ public class NewShopExperienceTests
         Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Thu ngân");
         Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Nhân viên bếp");
         Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Sẵn sàng pha & nấu");
-        Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "DANH SÁCH ORDER");
+        Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "ORDER (0/4)");
         Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bàn 1");
         Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Bàn 4");
 
@@ -727,7 +727,7 @@ public class NewShopExperienceTests
         Assert.Contains(recipeBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Xoài lắc muối ớt");
         ClickHitbox(engine, HitboxIds.CloseRecipeBookButton);
 
-        // 5. Khi mở khóa toàn bộ 10 món (4 hàng nguyên liệu & 3 nút Bếp Chiên): mọi hitbox không chồng lấn và nằm trong 1280x720
+        // 5. Khi mở khóa toàn bộ 10 món: tab Cốt trà hiện 4 nút lớn (2x2), và 3 nút Bếp Chiên không chồng lấn trong 1280x720
         engine.Session.UnlockedMenuItemIds.Add(MenuCatalog.DrinkMatchaCheeseId);
         engine.Session.UnlockedMenuItemIds.Add(MenuCatalog.SnackCheeseFriesId);
         var fullBatch = engine.Render();
@@ -738,7 +738,7 @@ public class NewShopExperienceTests
             .Where(h => h.Id is "snack_cook_ca_vien_chien" or "snack_cook_xuc_xich_chien" or "snack_cook_khoai_tay_lac_pho_mai")
             .ToList();
 
-        Assert.Equal(12, ingredientBoxes.Count);
+        Assert.Equal(4, ingredientBoxes.Count);
         Assert.Equal(3, fryerBoxes.Count);
         Assert.All(ingredientBoxes, box => Assert.All(sizeBoxes, sBox => Assert.True(box.Y + box.Height < sBox.Y)));
         for (var i = 0; i < fryerBoxes.Count; i++)
@@ -801,7 +801,7 @@ public class NewShopExperienceTests
         ClickHitbox(engine, HitboxIds.NewGameButton);
 
         var idleBatch = engine.Render();
-        Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "SHIPPER ONLINE");
+        Assert.Contains(idleBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "SHIP (0/2)");
 
         // Đợi tới mốc 11.5s -> Đơn GrabFood mới nổ ở trạng thái PendingAccept
         AdvanceSeconds(engine, 11.6);
@@ -905,5 +905,101 @@ public class NewShopExperienceTests
         Assert.Equal(4, engine.Session.Reputation);
         Assert.Equal(1, engine.Session.CustomersLost);
         Assert.Contains(SoundEvent.CustomerAngry, engine.Render().SoundEvents);
+    }
+
+    [Fact]
+    public void CustomerFeedback_RecordsNaturalRoastsAndPraise_AndFeedbackOverlayScrollsCleanly()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        // 1. Tạo tình huống khách đợi hết giờ -> khách chửi quán tự nhiên (1★) & hiện banner nóng
+        AdvanceSeconds(engine, 1.6);
+        var c1 = Assert.Single(engine.Session.CustomerSlots, c => c != null)!;
+        ClickHitbox(engine, HitboxIds.ConfirmOrderButton);
+        AdvanceSeconds(engine, 0.7);
+        c1.Patience = 0.05;
+        AdvanceSeconds(engine, 0.1);
+
+        Assert.Single(engine.Session.CustomerFeedbacks);
+        var roastEntry = engine.Session.CustomerFeedbacks[0];
+        Assert.Equal(1, roastEntry.Rating);
+        Assert.True(roastEntry.IsAngryRoast);
+        Assert.Equal(1, engine.Session.UnreadFeedbackCount);
+        Assert.NotNull(engine.Session.LiveFeedbackBannerText);
+
+        // 2. Thêm nhiều góp ý để kiểm tra cuộn trang trong Bảng Góp Ý
+        for (var i = 0; i < 5; i++)
+        {
+            CustomerFeedbackCatalog.CreateEntry(
+                engine.Session,
+                i % 2 == 0 ? CustomerFeedbackKind.GreatServed : CustomerFeedbackKind.WrongItem,
+                "Trà sữa [M]",
+                new SequenceRandomSource([0.5], [0]));
+        }
+
+        Assert.Equal(6, engine.Session.CustomerFeedbacks.Count);
+        Assert.Equal(6, engine.Session.UnreadFeedbackCount);
+
+        // Mở Bảng Góp Ý từ HUD -> reset UnreadFeedbackCount = 0 và hiển thị các thẻ đánh giá
+        ClickHitbox(engine, HitboxIds.HudFeedbackButton);
+        Assert.Equal(GameState.Feedback, engine.State);
+        Assert.Equal(0, engine.Session.UnreadFeedbackCount);
+
+        var feedbackBatch = engine.Render();
+        Assert.Contains(feedbackBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "Góp Ý & Đánh Giá Khách Hàng");
+        Assert.Contains(feedbackBatch.Hitboxes, h => h.Id == HitboxIds.FeedbackScrollUpButton);
+        Assert.Contains(feedbackBatch.Hitboxes, h => h.Id == HitboxIds.FeedbackScrollDownButton);
+
+        ClickHitbox(engine, HitboxIds.FeedbackScrollDownButton);
+        Assert.Equal(1, engine.Session.FeedbackScrollOffset);
+        ClickHitbox(engine, HitboxIds.FeedbackScrollUpButton);
+        Assert.Equal(0, engine.Session.FeedbackScrollOffset);
+
+        ClickHitbox(engine, HitboxIds.CloseFeedbackButton);
+        Assert.Equal(GameState.Playing, engine.State);
+    }
+
+    [Fact]
+    public void OrderListBoard_SupportsScrollingThroughMoreThanThreeOrders()
+    {
+        var storage = new InMemoryStorageAdapter();
+        storage.Save(GameConstants.TutorialSeenStorageKey, "1");
+        var engine = new GameEngine(new SequenceRandomSource([0.5], [0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0]), storage);
+        ClickHitbox(engine, HitboxIds.NewGameButton);
+
+        // Nạp 4 khách đang ngồi chờ món tại 4 bàn
+        for (var i = 0; i < 4; i++)
+        {
+            engine.Session.CustomerSlots[i] = new CustomerState
+            {
+                SlotIndex = i,
+                OrderSequence = i + 1,
+                Order = new CustomerOrder([new OrderItemState(MenuCatalog.DrinkPearlMilkTeaId, DrinkSize.Small)]),
+                MaxPatience = 55.0,
+                Patience = 55.0,
+                Phase = CustomerPhase.SeatedWaiting,
+                OrderConfirmed = true,
+                AvatarVariant = i % 4
+            };
+        }
+
+        var topBatch = engine.Render();
+        Assert.Contains(topBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "ORDER (4/4)");
+        Assert.Contains(topBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "#1 • Bàn 1");
+        Assert.DoesNotContain(topBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "#4 • Bàn 4");
+
+        // Bấm nút cuộn xuống ▼ -> hiện #2, #3, #4
+        ClickHitbox(engine, HitboxIds.OrderScrollDownButton);
+        Assert.Equal(1, engine.Session.OrderListScrollOffset);
+        var scrolledBatch = engine.Render();
+        Assert.Contains(scrolledBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "#4 • Bàn 4");
+        Assert.DoesNotContain(scrolledBatch.Commands, c => c.Kind == RenderCommandKind.Text && c.Text == "#1 • Bàn 1");
+
+        // Bấm nút cuộn lên ▲ -> quay lại #1
+        ClickHitbox(engine, HitboxIds.OrderScrollUpButton);
+        Assert.Equal(0, engine.Session.OrderListScrollOffset);
     }
 }
